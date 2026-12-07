@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from . import config, db
 from .routers import cases, vision
@@ -26,3 +27,12 @@ app.include_router(cases.router)
 @app.get("/health")
 def health() -> dict[str, bool]:
     return {"ok": True, "dry_run": bool(config.DRY_RUN)}
+
+
+# The committed Vite build is served by the same process. The API routes above
+# win because they are registered first; everything else is static.
+app.mount(
+    "/",
+    StaticFiles(directory=str(config.WEB_DIST_DIR), html=True, check_dir=False),
+    name="web",
+)
