@@ -39,6 +39,7 @@ DEEPFAKE_MODEL_DIR = MODELS_DIR / "deepfake"
 DEEPFAKE_MODEL_PATH = DEEPFAKE_MODEL_DIR / "model.onnx"
 DEEPFAKE_MODEL_CONFIG_PATH = DEEPFAKE_MODEL_DIR / "config.json"
 CORPUS_PATH = ROOT_DIR / "app" / "demo" / "corpus.json"
+PDF_DIR = DATA_DIR / "pdfs"
 WEB_DIST_DIR = ROOT_DIR / "web" / "dist"
 
 _db_override = os.environ.get("PARCHAHI_DB_PATH")
