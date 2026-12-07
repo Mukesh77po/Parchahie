@@ -5,10 +5,11 @@ __pycache__/
 venv/
 env/
 
-# Local database
+# Local database and generated documents
 *.db
 *.db-journal
 *.sqlite3
+data/pdfs/
 
 # Model weights: fetched once by scripts/prefetch_models.py, never committed
 models/

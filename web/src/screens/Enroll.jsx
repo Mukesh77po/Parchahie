@@ -54,6 +54,15 @@ export default function Enroll({ userId, setUserId, goTo }) {
           >
             {busy ? "Enrolling…" : "Use demo identity"}
           </button>
+          {userId ? (
+            <button
+              type="button"
+              onClick={() => goTo("watch")}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:border-teal-400"
+            >
+              Continue as user {userId}
+            </button>
+          ) : null}
           <span className="text-xs text-slate-500">
             {userId ? `Current user: ${userId}` : "No user enrolled yet"}
           </span>

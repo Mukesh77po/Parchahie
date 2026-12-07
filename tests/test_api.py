@@ -45,6 +45,20 @@ def test_timewarp_total_seconds():
     assert Timewarp(hours=1, minutes=30, seconds=15).total_seconds == 5415
 
 
+def test_committed_web_shell_is_served():
+    client = TestClient(app)
+    index = client.get("/")
+    assert index.status_code == 200
+    assert index.headers["content-type"].startswith("text/html")
+    assert 'id="root"' in index.text
+    assert "/assets/" in index.text
+
+    asset_path = index.text.split('src="', 1)[1].split('"', 1)[0]
+    asset = client.get(asset_path)
+    assert asset.status_code == 200
+    assert "javascript" in asset.headers["content-type"]
+
+
 # ---------------------------------------------------------------------------
 # Seeded API fixture
 # ---------------------------------------------------------------------------

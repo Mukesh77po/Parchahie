@@ -104,11 +104,13 @@ export default function App() {
               const active = index === currentStep;
               const done = index < currentStep;
               return (
-                <div
+                <button
                   key={step.id}
+                  type="button"
+                  onClick={() => goTo(step.id)}
                   aria-current={active ? "step" : undefined}
                   className={[
-                    "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition",
+                    "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition hover:bg-slate-800",
                     active
                       ? "bg-teal-400/15 text-teal-200 ring-1 ring-teal-400/40"
                       : done
@@ -134,7 +136,7 @@ export default function App() {
                       →
                     </span>
                   ) : null}
-                </div>
+                </button>
               );
             })}
           </nav>
