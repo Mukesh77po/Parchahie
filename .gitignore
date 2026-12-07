@@ -5,19 +5,20 @@ __pycache__/
 venv/
 env/
 
-# Local database
+# Local database and generated documents
 *.db
 *.db-journal
 *.sqlite3
+data/pdfs/
 
 # Model weights: fetched once by scripts/prefetch_models.py, never committed
 models/
 *.onnx
 *.part
 
-# Frontend build output and dependencies
+# Frontend dependencies. web/dist/ is intentionally committed so the demo
+# laptop needs no Node.js.
 web/node_modules/
-web/dist/
 
 # Test / tool caches
 .pytest_cache/
