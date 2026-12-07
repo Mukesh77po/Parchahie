@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draft takedown notice — case $case_id</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #f4f1ea; color: #1f2933; font-family: Georgia, serif; }
+    main { max-width: 760px; margin: 40px auto; padding: 36px; background: #fffdf7; border: 1px solid #d8d2c4; }
+    h1, h2 { font-family: Arial, sans-serif; letter-spacing: 0.01em; }
+    h1 { margin-top: 0; }
+    .meta { font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; }
+    .clock { padding: 14px 16px; border-left: 6px solid #b45309; background: #fff7ed; }
+    ul { padding-left: 20px; }
+    li { margin: 10px 0; }
+    .status { display: inline-block; min-width: 58px; padding: 1px 6px; margin-right: 6px; border: 1px solid currentColor; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; }
+    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #d8d2c4; font-family: Arial, sans-serif; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Draft removal notice</h1>
+
+    <p class="meta">
+      <strong>Case:</strong> $case_id<br>
+      <strong>Platform:</strong> $platform<br>
+      <strong>Reported post:</strong> $post_url<br>
+      <strong>Current state:</strong> $state
+    </p>
+
+    <p class="clock">
+      Requested removal within <strong>$deadline</strong>.
+      Computed enforcement deadline: <strong>$due_at</strong>.
+    </p>
+
+    <p>
+      This draft concerns reported non-consensual or synthetic imagery.
+      Parchahi has not filed anything automatically. A human must review this
+      draft before any platform submission.
+    </p>
+
+    <h2>Legal grounds and citations</h2>
+    <ul>
+$citation_items
+    </ul>
+
+    <h2>Labelling</h2>
+    <p>$labelling</p>
+
+    <p>
+      This notice is an enforcement aid, not a finding of fact or a substitute
+      for advice from a qualified lawyer.
+    </p>
+
+    <footer>
+      <p>$disclaimer</p>
+    </footer>
+  </main>
+</body>
+</html>
