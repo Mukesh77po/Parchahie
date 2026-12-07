@@ -1,0 +1,35 @@
+# Parchahi
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Local database
+*.db
+*.db-journal
+*.sqlite3
+
+# Model weights: fetched once by scripts/prefetch_models.py, never committed
+models/
+*.onnx
+*.part
+
+# Frontend build output and dependencies
+web/node_modules/
+web/dist/
+
+# Test / tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local env
+.env

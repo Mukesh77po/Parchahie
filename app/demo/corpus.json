@@ -1,0 +1,23 @@
+{
+  "_comment": "PLACEHOLDER corpus created by A in Part 1A so app/feed.py runs. A replaces this with the real seeded demo corpus in Part 2. Everything here is synthetic; no real people are depicted.",
+  "posts": [
+    {
+      "id": "placeholder-001",
+      "platform": "instagram",
+      "post_url": "https://example.invalid/p/placeholder-001",
+      "image_path": "images/placeholder_01.png",
+      "intimate": false,
+      "label_present": false,
+      "still_live": true
+    },
+    {
+      "id": "placeholder-002",
+      "platform": "x",
+      "post_url": "https://example.invalid/status/placeholder-002",
+      "image_path": "images/placeholder_02.png",
+      "intimate": true,
+      "label_present": true,
+      "still_live": true
+    }
+  ]
+}
