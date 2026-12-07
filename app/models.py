@@ -84,3 +84,36 @@ class Timewarp(BaseModel):
     @property
     def total_seconds(self) -> float:
         return self.hours * 3600 + self.minutes * 60 + self.seconds
+
+
+class CaseSummary(BaseModel):
+    """Shape returned by GET /cases/{user_id}: no scores or fingerprints."""
+
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+
+    id: int
+    platform: str
+    post_url: str
+    state: CaseState
+    matched: bool = True
+    cluster_size: int = 1
+
+
+class CitationView(BaseModel):
+    text: str
+    status: Literal["OK", "VERIFY"]
+
+
+class ConfirmResult(BaseModel):
+    state: CaseState
+
+
+class NoticeResult(BaseModel):
+    notice_pdf_url: str
+    due_at: datetime
+    citations: list[CitationView]
+
+
+class TimewarpResult(BaseModel):
+    state: CaseState
+    checked_live: bool

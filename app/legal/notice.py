@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import rules
+from .pdf import build_pdf
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "notice.html"
 
@@ -191,6 +192,41 @@ def render_notice(case: dict[str, Any]) -> str:
         "disclaimer": html_lib.escape(rules.CITATIONS["DISCLAIMER"]["text"]),
     }
     return string.Template(template).substitute(values)
+
+
+def _notice_text_lines(case: dict[str, Any]) -> list[str]:
+    rendered = render_notice(case)
+    rendered = re.sub(
+        r"(?is)<(script|style|head|title)\b[^>]*>.*?</\1>", " ", rendered
+    )
+    rendered = re.sub(r"(?i)<br\s*/?>", "\n", rendered)
+    rendered = re.sub(
+        r"(?i)</(?:p|div|li|h[1-6]|tr|footer|main|section|header)>",
+        "\n",
+        rendered,
+    )
+    rendered = re.sub(r"<[^>]*>", " ", rendered)
+    plain = html_lib.unescape(rendered)
+
+    headings = {
+        "Draft removal notice",
+        "Legal grounds and citations",
+        "Labelling",
+    }
+    lines: list[str] = []
+    for raw in plain.splitlines():
+        line = _normalise(raw)
+        if not line:
+            continue
+        lines.append(f"## {line}" if line in headings else line)
+    return lines
+
+
+def render_notice_pdf(case: dict[str, Any], path: str | Path) -> Path:
+    """Write the rendered notice as a PDF and return its path."""
+    output = Path(path)
+    build_pdf("Draft removal notice", _notice_text_lines(case), path=output)
+    return output
 
 
 def integrity_ok(template_text: str, candidate_text: str) -> bool:
