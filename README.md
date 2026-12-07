@@ -41,7 +41,7 @@ buttons below are the labels on screen.
 | 6 | Review | In each case answer **Yes** to **This is me** and **Yes** to **Not consensual**, then click **Confirm and continue** | Both cases become `confirmed`; only now does the original replace the blurred thumbnail |
 | 7 | Enforce | For both cases click **Create notice & start clock** | Draft PDFs; the deadline shows **2 hours** (intimate flag), with the IT Rules 2026 line marked **VERIFY** |
 | 8 | Enforce | For both cases click **Skip the 2-hour wait** | `post-01` is still live → **escalated**; `post-03` is down → **resolved** |
-| 9 | Enforce | Click **Download packet** on `post-01`, then look at `post-03` | `post-01` downloads a PDF; `post-03` has no packet button, because a resolved case has no packet |
+| 9 | Enforce | Click **Download packet** on `post-01`, then look at `post-03` | `post-01` downloads a PDF; `post-03` shows a disabled **Download packet** button and **No packet is needed**, because a resolved case has no packet |
 
 The same flow is asserted, with every socket blocked, by:
 
