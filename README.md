@@ -17,8 +17,10 @@ This branch combines both halves of the skeleton:
 - **Part 1B:** SQLite persistence, strict state machine, deterministic legal
   engine, notice integrity gate, Pydantic models, and `GET /health`.
 
-The real demo corpus and frontend screens are still pending their owners. The
-committed corpus images are abstract synthetic placeholders, not people.
+The real demo corpus is in place: 8 posts, all synthetic faces or generated
+scenes, listed in `DEMO_CONSENT.md`. `/scan` against the seeded corpus yields
+exactly 2 cases, one of them a repost cluster of 2. The frontend screens are
+still pending their owner.
 
 The IT Rules 2026 claims are marked `VERIFY` in `app/legal/rules.py`. They are
 not presented as confirmed law, and no rule number is invented. All citations

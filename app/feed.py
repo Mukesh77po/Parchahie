@@ -41,7 +41,12 @@ def _as_bool(value, default: bool = False) -> bool:
 
 
 def _normalise_post(raw: dict, corpus_path: Path) -> dict:
-    image_path = Path(str(raw["image_path"]))
+    # The corpus file uses "image"; feed consumers get an absolute "image_path".
+    # "image_path" is still accepted so older corpora keep working.
+    raw_image = raw.get("image", raw.get("image_path"))
+    if raw_image is None:
+        raise ValueError(f"Corpus post {raw.get('id')!r} has no image")
+    image_path = Path(str(raw_image))
     if not image_path.is_absolute():
         # Paths in the corpus are relative to the corpus file, not the cwd.
         image_path = (corpus_path.parent / image_path).resolve()
@@ -50,6 +55,7 @@ def _normalise_post(raw: dict, corpus_path: Path) -> dict:
         "platform": raw["platform"],
         "post_url": raw["post_url"],
         "image_path": image_path,
+        "posted_at": raw.get("posted_at"),
         "intimate": _as_bool(raw.get("intimate")),
         "label_present": _as_bool(raw.get("label_present")),
         "still_live": _as_bool(raw.get("still_live"), default=True),

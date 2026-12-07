@@ -1,22 +1,84 @@
 {
-  "_comment": "PLACEHOLDER corpus created by A in Part 1A so app/feed.py runs. A replaces this with the real seeded demo corpus in Part 2. Everything here is synthetic; no real people are depicted.",
+  "_comment": "OFFLINE DEMO CORPUS. One story, 8 posts. Every image is a synthetic face or a generated scene: no real people (see DEMO_CONSENT.md). Two posts (post_01/post_02) are the same picture reposted, so one scan yields 2 cases and one of them has cluster_size 2.",
   "posts": [
     {
-      "id": "placeholder-001",
+      "id": "post-01",
       "platform": "instagram",
-      "post_url": "https://example.invalid/p/placeholder-001",
-      "image_path": "images/placeholder_01.png",
+      "post_url": "https://example.invalid/p/post-01",
+      "image": "images/post_01.jpg",
+      "posted_at": "2026-11-28T09:12:00Z",
+      "intimate": true,
+      "label_present": false,
+      "still_live": true
+    },
+    {
+      "id": "post-02",
+      "platform": "x",
+      "post_url": "https://example.invalid/status/post-02",
+      "image": "images/post_02.jpg",
+      "posted_at": "2026-11-28T15:40:00Z",
+      "intimate": true,
+      "label_present": false,
+      "still_live": true
+    },
+    {
+      "id": "post-03",
+      "platform": "reddit",
+      "post_url": "https://example.invalid/r/post-03",
+      "image": "images/post_03.jpg",
+      "posted_at": "2026-12-01T21:05:00Z",
+      "intimate": true,
+      "label_present": true,
+      "still_live": false
+    },
+    {
+      "id": "post-04",
+      "platform": "instagram",
+      "post_url": "https://example.invalid/p/post-04",
+      "image": "images/post_04.jpg",
+      "posted_at": "2026-11-30T10:00:00Z",
       "intimate": false,
       "label_present": false,
       "still_live": true
     },
     {
-      "id": "placeholder-002",
-      "platform": "x",
-      "post_url": "https://example.invalid/status/placeholder-002",
-      "image_path": "images/placeholder_02.png",
+      "id": "post-05",
+      "platform": "facebook",
+      "post_url": "https://example.invalid/p/post-05",
+      "image": "images/post_05.jpg",
+      "posted_at": "2026-11-30T18:22:00Z",
       "intimate": true,
       "label_present": true,
+      "still_live": true
+    },
+    {
+      "id": "post-06",
+      "platform": "instagram",
+      "post_url": "https://example.invalid/p/post-06",
+      "image": "images/post_06.jpg",
+      "posted_at": "2026-12-02T07:45:00Z",
+      "intimate": false,
+      "label_present": false,
+      "still_live": true
+    },
+    {
+      "id": "post-07",
+      "platform": "x",
+      "post_url": "https://example.invalid/status/post-07",
+      "image": "images/post_07.jpg",
+      "posted_at": "2026-12-03T12:30:00Z",
+      "intimate": false,
+      "label_present": false,
+      "still_live": true
+    },
+    {
+      "id": "post-08",
+      "platform": "reddit",
+      "post_url": "https://example.invalid/r/post-08",
+      "image": "images/post_08.jpg",
+      "posted_at": "2026-12-04T16:10:00Z",
+      "intimate": false,
+      "label_present": false,
       "still_live": true
     }
   ]

@@ -1,16 +1,19 @@
 """Enrollment: 3-5 photos, mixed-people rejection, and the disk-write guarantee.
 
-Two independent things are checked here:
+Three independent things are checked here:
 
 1. the leave-one-out logic, driven by monkeypatched embeddings so it is exact
    and needs no model;
 2. a real enroll_embedding() run that snapshots the working directory and the
    system temp directory for image files before and after, and asserts that
-   nothing new appeared. Photos must never be written to disk.
+   nothing new appeared. Photos must never be written to disk;
+3. the HTTP enrollment endpoints, including rejection of mixed-person selfies.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import math
 import os
 import tempfile
@@ -160,3 +163,156 @@ def test_enroll_embedding_writes_no_image_files(tmp_path):
 
     # The images we passed in must still be the only copy, and untouched.
     assert embedding is None or embedding.shape == (512,)
+
+
+# --------------------------------------------------------------------------- #
+# HTTP enrollment (A-owned router)
+# --------------------------------------------------------------------------- #
+DEMO_ENROLL_DIR = REPO_ROOT / "app" / "demo" / "enroll"
+DEMO_IMAGES_DIR = REPO_ROOT / "app" / "demo" / "images"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    """A TestClient backed by a throwaway SQLite file."""
+    from fastapi.testclient import TestClient
+
+    from app import db
+
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "parchahi-test.db")
+    from app.main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def demo_selfies(count: int = 3) -> list[Path]:
+    paths = sorted(
+        path for path in DEMO_ENROLL_DIR.iterdir()
+        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
+    )
+    if len(paths) < count:
+        pytest.skip("demo enrollment images are missing")
+    return paths[:count]
+
+
+def b64(path: Path) -> str:
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def image_snapshot(tmp_path: Path) -> set[str]:
+    return (
+        snapshot_images(Path.cwd())
+        | snapshot_images(Path(tempfile.gettempdir()), max_depth=2)
+        | snapshot_images(tmp_path)
+    )
+
+
+def user_rows() -> list[tuple]:
+    import sqlite3
+
+    from app import db
+
+    connection = sqlite3.connect(str(db.DB_PATH))
+    try:
+        return connection.execute("SELECT id, name, embedding FROM users").fetchall()
+    finally:
+        connection.close()
+
+
+def test_api_enroll_stores_one_embedding_and_no_photos(client, tmp_path):
+    if not face.model_is_available():
+        pytest.skip("face weights missing (run scripts/prefetch_models.py)")
+    selfies = demo_selfies(3)
+    before = image_snapshot(tmp_path)
+
+    response = client.post(
+        "/enroll",
+        json={"name": "Ananya Demo", "selfies": [b64(path) for path in selfies]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    assert body["photos_stored"] == 0
+    assert body["embedding_dim"] == 512
+    assert isinstance(body["user_id"], int)
+
+    rows = user_rows()
+    assert len(rows) == 1
+    _, name, blob = rows[0]
+    assert name == "Ananya Demo"
+    assert len(blob) == 512 * 4  # one float32 embedding, no image
+
+    after = image_snapshot(tmp_path)
+    assert sorted(after - before) == [], "enrollment wrote an image file to disk"
+
+
+def test_api_enroll_rejects_mixed_people(client):
+    if not face.model_is_available():
+        pytest.skip("face weights missing (run scripts/prefetch_models.py)")
+    selfies = demo_selfies(2)
+    # Two photos of the demo person plus one clearly different person.
+    images = [b64(selfies[0]), b64(selfies[1]), b64(DEMO_IMAGES_DIR / "post_04.jpg")]
+
+    response = client.post("/enroll", json={"name": "Mixed", "selfies": images})
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"].lower()
+    assert "same person" in detail or "no face" in detail
+    assert len(user_rows()) == 0
+
+
+def test_api_enroll_requires_three_to_five_selfies(client):
+    selfies = demo_selfies(3)
+    too_few = client.post(
+        "/enroll", json={"name": "Few", "selfies": [b64(selfies[0]), b64(selfies[1])]}
+    )
+    assert too_few.status_code == 400
+    assert "3 to 5" in too_few.json()["detail"]
+
+    too_many = client.post(
+        "/enroll", json={"name": "Many", "selfies": [b64(selfies[0])] * 6}
+    )
+    assert too_many.status_code == 400
+    assert "3 to 5" in too_many.json()["detail"]
+    assert len(user_rows()) == 0
+
+
+def test_api_enroll_rejects_unreadable_selfie(client):
+    response = client.post(
+        "/enroll",
+        json={"name": "Broken", "selfies": ["!!!", base64.b64encode(b"x").decode(), "y"]},
+    )
+    assert response.status_code == 400
+    assert len(user_rows()) == 0
+
+
+def test_api_demo_enroll_is_dry_run_only(client, monkeypatch):
+    monkeypatch.setattr(config, "DRY_RUN", False)
+    blocked = client.post("/demo/enroll", json={"name": "Ananya Demo"})
+    assert blocked.status_code == 403
+    assert len(user_rows()) == 0
+
+    monkeypatch.setattr(config, "DRY_RUN", True)
+    if not face.model_is_available():
+        pytest.skip("face weights missing (run scripts/prefetch_models.py)")
+    allowed = client.post("/demo/enroll", json={"name": "Ananya Demo"})
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["photos_stored"] == 0
+    assert allowed.json()["embedding_dim"] == 512
+    assert len(user_rows()) == 1
+
+
+def test_api_delete_enrollment_removes_user(client):
+    if not face.model_is_available():
+        pytest.skip("face weights missing (run scripts/prefetch_models.py)")
+    enrolled = client.post("/demo/enroll", json={"name": "Delete Me"})
+    assert enrolled.status_code == 200, enrolled.text
+    user_id = enrolled.json()["user_id"]
+
+    from app import db
+
+    deleted = client.delete(f"/enroll/{user_id}")
+    assert deleted.status_code == 200
+    assert deleted.json() == {"deleted": True}
+    assert db.get_user(user_id) is None
+    assert client.delete(f"/enroll/{user_id}").status_code == 404
