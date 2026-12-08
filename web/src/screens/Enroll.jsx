@@ -13,6 +13,7 @@
 
 import React, { useRef, useState } from 'react';
 import { deleteFacePrint, enroll, enrollDemo } from '../api';
+import OnlineCheck from '../components/OnlineCheck';
 
 const MIN_SELFIES = 3;
 const MAX_SELFIES = 5;
@@ -351,6 +352,8 @@ export default function Enroll({ userId, setUserId, goTo }) {
                   {status.text}
                 </div>
               ) : null}
+
+              <OnlineCheck />
             </div>
           </div>
 

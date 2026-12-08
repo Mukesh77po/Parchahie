@@ -24,9 +24,9 @@ The frontend has exactly four screens:
 
 A persistent `DRY RUN` badge appears on every screen, and the shell has one
 progress indicator: Enroll → Watch → Review → Enforce. There is no login, no
-settings, and no other navigation. An **Online check** button near the seeded
-feed opens a modal panel; it is only functional when the server enables it, and
-it is not a fifth screen.
+settings, and no other navigation. An **Online check** block sits last in the
+Enroll card, directly under the selfie uploader, and expands in place; it is
+only functional when the server enables it, and it is not a fifth screen.
 
 ## Interface
 
@@ -245,14 +245,14 @@ repository root.
 
 ## Optional online check (off by default)
 
-The offline demo never uses the network. A separate, opt-in panel opened from
-the **Online check** button near the seeded-feed header can ask **one official
-reverse-image API** whether an image appears elsewhere. It is deliberately
-narrow:
+The offline demo never uses the network. A separate, opt-in block that sits
+last in the **Enroll** card, directly under the selfie uploader, can ask **one
+official reverse-image API** whether an image appears elsewhere. It expands in
+place so the results stay next to the photos. It is deliberately narrow:
 
 - **Off unless enabled.** `ONLINE_CHECK` defaults to `false`. While false, the
-  button is still visible, but the panel opens in a disabled state (“Online
-  check is off. Set ONLINE_CHECK=1 and an API key to enable it.”) and
+  block is still visible, but it opens in a disabled state (“Online check is
+  off. Set ONLINE_CHECK=1 and an API key to enable it.”) and
   `POST /online/check` returns `403`. The status probe is the one online route
   that stays readable while disabled, because the UI needs it to explain the
   state.
