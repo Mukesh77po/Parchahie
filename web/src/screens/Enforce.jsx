@@ -393,7 +393,8 @@ export default function Enforce({ userId, goTo, cases, refreshCases }) {
 
       {active.length > 0 ? (
         <p className="mt-6 text-[11.5px] leading-relaxed text-[#7d8076]">
-          The 24-hour clock follows the claimed IT Rules deadline. This prototype is a
+          The clock follows the claimed IT Rules 2026 deadline — 2 hours for intimate
+          content, 3 hours otherwise, marked VERIFY. This prototype is a
           demonstration, not legal advice, and nothing is submitted for you.
         </p>
       ) : null}

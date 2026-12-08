@@ -40,6 +40,14 @@ Both fonts are bundled in `web/src/assets/fonts/` under the SIL Open Font
 License, so the build and the demo never fetch a font or icon CDN. The layout
 is responsive: two columns on a wide screen, one column on a laptop or phone.
 
+The demo opens on a quiet landing page: a slowly drifting engraved burst behind
+the title, then **Get started** or **See how it works in 30 seconds**. The
+walkthrough is a short, skippable film in a dialog — a four-step timeline
+(Enroll, Watch, Review, Enforce), an animated stage per step, and Play,
+Restart, a scrubber, and keyboard controls (Space, arrow keys, Escape). It is a
+demo aid, not a fifth screen: closing it leaves the four screens and their API
+calls untouched. All motion respects `prefers-reduced-motion`.
+
 ## 90-second demo script
 
 Times assume the two ONNX models were warmed up by `python serve.py`. The

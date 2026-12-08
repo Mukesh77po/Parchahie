@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { listCases } from "./api";
+import Home from "./screens/Home";
 import Enroll from "./screens/Enroll";
 import Watch from "./screens/Watch";
 import Review from "./screens/Review";
 import Enforce from "./screens/Enforce";
+import Walkthrough from "./components/Walkthrough";
 
 const STEPS = [
   { id: "enroll", label: "Enroll", note: "InsightFace" },
@@ -52,7 +54,7 @@ function StepTimeline({ currentStep, goTo }) {
         />
         <span
           aria-hidden="true"
-          className="absolute top-[7px] h-px bg-[#15160f] transition-[width] duration-300"
+          className="absolute top-[7px] h-px bg-[#15160f] transition-[width] duration-500 ease-out"
           style={{ left: `${lineLeft}%`, width: `${travelled}%` }}
         />
         {STEPS.map((step, index) => {
@@ -93,7 +95,9 @@ function StepTimeline({ currentStep, goTo }) {
 }
 
 export default function App() {
+  const [view, setView] = useState("home");
   const [screen, setScreen] = useState("enroll");
+  const [tourOpen, setTourOpen] = useState(false);
   const [userId, setUserIdState] = useState(readStoredUserId);
   const [cases, setCases] = useState([]);
 
@@ -114,8 +118,20 @@ export default function App() {
   const goTo = useCallback((next) => {
     if (SCREENS[next]) {
       setScreen(next);
+      setView("app");
     }
   }, []);
+
+  const startApp = useCallback(() => {
+    setScreen("enroll");
+    setView("app");
+  }, []);
+
+  const goHome = useCallback(() => setView("home"), []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view, screen]);
 
   const refreshCases = useCallback(
     async (id = userId) => {
@@ -144,9 +160,9 @@ export default function App() {
       <header className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <button
           type="button"
-          onClick={() => goTo("enroll")}
+          onClick={() => (view === "app" ? goHome() : window.scrollTo(0, 0))}
           className="flex items-baseline gap-3 text-left"
-          aria-label="Parchahi home"
+          aria-label={view === "app" ? "Back to Parchahi home" : "Parchahi"}
         >
           <span className="serif text-[24px] leading-none">Parchahi</span>
           <span className="hidden text-[11px] text-[#7d8076] sm:inline">
@@ -155,8 +171,15 @@ export default function App() {
         </button>
 
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="hidden text-[11.5px] text-[#5f6258] underline decoration-[#c3bdae] underline-offset-4 transition hover:text-[#15160f] sm:inline"
+          >
+            How it works
+          </button>
           <span className="eyebrow hidden text-[9.5px] text-[#73766c] md:inline">
-            Helpline 1930 · IT Rules 2021
+            Helpline 1930 · IT Rules 2026
           </span>
           <span
             className="chip chip-ice"
@@ -168,27 +191,41 @@ export default function App() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-10 sm:px-6">
-        <main className="sheet overflow-hidden">
-          <StepTimeline currentStep={currentStep} goTo={goTo} />
+      {view === "home" ? (
+        <div className="flex-1">
+          <Home
+            onStart={startApp}
+            onTour={() => setTourOpen(true)}
+            hasUser={Boolean(userId)}
+          />
+        </div>
+      ) : (
+        <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-10 sm:px-6">
+          <main className="sheet overflow-hidden">
+            <StepTimeline currentStep={currentStep} goTo={goTo} />
 
-          <div className="px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
-            <Screen
-              userId={userId}
-              setUserId={setUserId}
-              goTo={goTo}
-              cases={cases}
-              setCases={setCases}
-              refreshCases={refreshCases}
-            />
-          </div>
-        </main>
+            <div className="px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+              <div key={screen} className="screen-enter">
+                <Screen
+                  userId={userId}
+                  setUserId={setUserId}
+                  goTo={goTo}
+                  cases={cases}
+                  setCases={setCases}
+                  refreshCases={refreshCases}
+                />
+              </div>
+            </div>
+          </main>
+        </div>
+      )}
 
-        <footer className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-2 px-3 pb-2 pt-5 text-[11px] text-[#7d8076]">
-          <span>Parchahi · a local prototype</span>
-          <span>Generated drafts — not legal advice. Nothing is filed automatically.</span>
-        </footer>
-      </div>
+      <footer className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-2 px-3 pb-2 pt-5 text-[11px] text-[#7d8076]">
+        <span>Parchahi · a local prototype</span>
+        <span>Generated drafts — not legal advice. Nothing is filed automatically.</span>
+      </footer>
+
+      <Walkthrough open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }
