@@ -99,8 +99,17 @@ export async function confirm(caseId, isMe, nonConsensual) {
   });
 }
 
-export async function createNotice(caseId) {
-  return request(`/cases/${caseId}/notice`, { method: "POST" });
+/** The deterministic draft notice as text, before or after the clock starts. */
+export async function noticeDraft(caseId, name = "") {
+  const query = name ? `?name=${encodeURIComponent(name)}` : "";
+  return request(`/cases/${caseId}/notice_draft${query}`);
+}
+
+export async function createNotice(caseId, name = "") {
+  return request(`/cases/${caseId}/notice`, {
+    method: "POST",
+    body: JSON.stringify({ name: name || null }),
+  });
 }
 
 export async function timewarp(caseId) {

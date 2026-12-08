@@ -228,6 +228,70 @@ def test_case_list_hides_scores_and_media_blur_until_confirmation(api):
 # ---------------------------------------------------------------------------
 
 
+def test_notice_draft_is_readable_before_the_clock(api):
+    case_id = api.create_case()
+
+    early = api.client.get(f"/cases/{case_id}/notice_draft")
+    assert early.status_code == 409
+
+    confirm = api.client.post(
+        f"/cases/{case_id}/confirm",
+        json={"is_me": True, "non_consensual": True},
+    )
+    assert confirm.status_code == 200
+
+    response = api.client.get(f"/cases/{case_id}/notice_draft")
+    assert response.status_code == 200
+    body = response.json()
+
+    assert body["draft_text"].startswith("DRAFT")
+    assert "[COMPLAINANT NAME]" in body["draft_text"]
+    assert "Section 66E" in body["draft_text"]
+    assert "Rule 3(1)(b)" in body["draft_text"]
+    assert "cybercrime.gov.in" in body["draft_text"]
+    assert "The enforcement clock has not started yet" in body["draft_text"]
+    assert body["deadline"] == "2 hours"
+    assert body["deadline_hours"] == 2
+    assert body["due_at"] is None
+    assert body["disclaimer"] == rules.CITATIONS["DISCLAIMER"]["text"]
+    assert any(item["status"] == "VERIFY" for item in body["citations"])
+
+    notice = api.client.post(f"/cases/{case_id}/notice", json={})
+    assert notice.status_code == 200
+
+    after = api.client.get(f"/cases/{case_id}/notice_draft").json()
+    assert after["due_at"]
+    assert "requested removal time of" in after["draft_text"]
+
+
+def test_notice_draft_accepts_an_optional_name(api):
+    case_id = api.create_case()
+    api.client.post(
+        f"/cases/{case_id}/confirm",
+        json={"is_me": True, "non_consensual": True},
+    )
+
+    named = api.client.get(
+        f"/cases/{case_id}/notice_draft", params={"name": "  Ananya   Demo  "}
+    )
+    assert named.status_code == 200
+    body = named.json()
+    assert "I, Ananya Demo, am the individual depicted" in body["draft_text"]
+    assert "[COMPLAINANT NAME]" not in body["draft_text"]
+
+    blank = api.client.get(
+        f"/cases/{case_id}/notice_draft", params={"name": "   "}
+    )
+    assert "[COMPLAINANT NAME]" in blank.json()["draft_text"]
+
+    notice = api.client.post(
+        f"/cases/{case_id}/notice", json={"name": "Ananya Demo"}
+    )
+    assert notice.status_code == 200
+    pdf = api.client.get(notice.json()["notice_pdf_url"])
+    assert b"Ananya Demo" in pdf.content
+
+
 def test_notice_response_citations_and_pdf(api):
     case_id = api.create_case()
     confirm = api.client.post(

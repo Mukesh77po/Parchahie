@@ -10,49 +10,19 @@
     main { max-width: 760px; margin: 40px auto; padding: 36px; background: #fffdf7; border: 1px solid #d8d2c4; }
     h1, h2 { font-family: Arial, sans-serif; letter-spacing: 0.01em; }
     h1 { margin-top: 0; }
-    .meta { font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; }
-    .clock { padding: 14px 16px; border-left: 6px solid #b45309; background: #fff7ed; }
-    ul { padding-left: 20px; }
-    li { margin: 10px 0; }
-    .status { display: inline-block; min-width: 58px; padding: 1px 6px; margin-right: 6px; border: 1px solid currentColor; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; }
-    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #d8d2c4; font-family: Arial, sans-serif; font-size: 13px; }
+    h2 { margin-top: 26px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+    p { line-height: 1.6; margin: 9px 0; font-size: 14px; }
+    .meta { font-family: Arial, sans-serif; font-size: 13px; line-height: 1.7; }
+    .draft { padding: 10px 14px; border: 1px solid #b45309; background: #fff7ed; color: #7c2d12; font-family: Arial, sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 0.08em; }
+    .block { white-space: pre-line; font-size: 14px; line-height: 1.6; }
+    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #d8d2c4; font-family: Arial, sans-serif; font-size: 12px; color: #4a5568; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Draft removal notice</h1>
-
-    <p class="meta">
-      <strong>Case:</strong> $case_id<br>
-      <strong>Platform:</strong> $platform<br>
-      <strong>Reported post:</strong> $post_url<br>
-      <strong>Current state:</strong> $state
-    </p>
-
-    <p class="clock">
-      Requested removal within <strong>$deadline</strong>.
-      Computed enforcement deadline: <strong>$due_at</strong>.
-    </p>
-
-    <p>
-      This draft concerns reported non-consensual or synthetic imagery.
-      Parchahi has not filed anything automatically. A human must review this
-      draft before any platform submission.
-    </p>
-
-    <h2>Legal grounds and citations</h2>
-    <ul>
-$citation_items
-    </ul>
-
-    <h2>Labelling</h2>
-    <p>$labelling</p>
-
-    <p>
-      This notice is an enforcement aid, not a finding of fact or a substitute
-      for advice from a qualified lawyer.
-    </p>
-
+    <p class="draft">$draft_marker</p>
+    <div class="meta">$meta_html</div>
+    $body_html
     <footer>
       <p>$disclaimer</p>
     </footer>

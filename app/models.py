@@ -114,6 +114,19 @@ class NoticeResult(BaseModel):
     citations: list[CitationView]
 
 
+class NoticeRequest(BaseModel):
+    name: str | None = None
+
+
+class NoticeDraft(BaseModel):
+    draft_text: str
+    deadline: str
+    deadline_hours: float
+    due_at: datetime | None = None
+    citations: list[CitationView]
+    disclaimer: str
+
+
 class TimewarpResult(BaseModel):
     state: CaseState
     checked_live: bool

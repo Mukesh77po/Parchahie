@@ -5,6 +5,7 @@ import {
   packetUrl,
   timewarp,
 } from "../api";
+import NoticeDraft from "../components/NoticeDraft";
 
 const ACTIVE_STATES = new Set(["confirmed", "noticed", "escalated", "resolved"]);
 
@@ -124,6 +125,8 @@ function PacketButton({ row }) {
 
 function EnforceCard({ row, refreshCases }) {
   const [notice, setNotice] = useState(null);
+  const [name, setName] = useState("");
+  const [draftVersion, setDraftVersion] = useState(0);
   const [dueAt, setDueAt] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -165,10 +168,11 @@ function EnforceCard({ row, refreshCases }) {
     setError("");
     setFlash("");
     try {
-      const result = await createNotice(row.id);
+      const result = await createNotice(row.id, name);
       setNotice(result);
       setDueAt(result.due_at);
       setFlash("Notice drafted. The enforcement clock has started.");
+      setDraftVersion((value) => value + 1);
       await refreshCases();
     } catch (err) {
       setError(err.message);
@@ -281,6 +285,14 @@ function EnforceCard({ row, refreshCases }) {
             ) : null}
           </div>
         )}
+
+        <NoticeDraft
+          caseId={row.id}
+          dueAt={dueAt}
+          name={name}
+          onNameChange={setName}
+          version={draftVersion}
+        />
 
         {resolved ? (
           <div className="rounded-xl border border-[#c5ded3] bg-[#f0f8f4] p-4">

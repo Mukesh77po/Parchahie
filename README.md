@@ -18,7 +18,8 @@ The frontend has exactly four screens:
 3. **Review** — for each case, see only the server-blurred thumbnail and answer
    two questions. Both answers are required. A case is confirmed only when
    `is_me=true` **and** `non_consensual=true`; every other answer dismisses it.
-4. **Enforce** — draft the notice PDF, start the claimed deadline, watch the
+4. **Enforce** — read the draft notice in place (a fixed template, with an
+   optional name), create the PDF, start the claimed deadline, watch the
    countdown, re-check whether the post is still live, and download the evidence
    packet when escalated. A human submits every filing.
 
@@ -61,7 +62,7 @@ buttons below are the labels on screen.
 | 4 | Watch | Click **Run scan** | **Scanning…** badge; the counter climbs to **8 posts checked**; then **Scan complete — 2 cases found.** |
 | 5 | Watch | Click **Continue to Review →** | Two cases: one repost cluster of 2 (`post-01` + `post-02`), one single post (`post-03`) |
 | 6 | Review | In each case answer **Yes** to **This is me** and **Yes** to **Not consensual**, then click **Confirm and continue** | Both cases become `confirmed`; only now does the original replace the blurred thumbnail |
-| 7 | Enforce | For both cases click **Create notice & start clock** | Draft PDFs; the deadline shows **2 hours** (intimate flag), with the IT Rules 2026 line marked **VERIFY** |
+| 7 | Enforce | Read the **Draft notice** card, type a name if you want one printed, then for both cases click **Create notice & start clock** | The draft is addressed to the platform's Grievance Officer and cites Section 79(3) IT Act 2000, Section 66E, cybercrime.gov.in and 1930; it is marked **DRAFT**, cites **Rule [VERIFY]** for IT Rules 2026, and requests removal within **2 hours** |
 | 8 | Enforce | For both cases click **Skip the 2-hour wait** | `post-01` is still live → **escalated**; `post-03` is down → **resolved** |
 | 9 | Enforce | Click **Download packet** on `post-01`, then look at `post-03` | `post-01` downloads a PDF; `post-03` shows a disabled **Download packet** button and **No packet is needed**, because a resolved case has no packet |
 

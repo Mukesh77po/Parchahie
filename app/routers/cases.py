@@ -20,6 +20,8 @@ from ..models import (
     CaseSummary,
     Confirm,
     ConfirmResult,
+    NoticeDraft,
+    NoticeRequest,
     NoticeResult,
     TimewarpResult,
 )
@@ -119,16 +121,21 @@ def confirm_case(case_id: int, answers: Confirm) -> ConfirmResult:
 
 
 @router.post("/cases/{case_id}/notice", response_model=NoticeResult)
-def send_notice(case_id: int) -> NoticeResult:
+def send_notice(
+    case_id: int, payload: NoticeRequest | None = None
+) -> NoticeResult:
     case = _get_case(case_id)
     _require_state(case, "confirmed")
+    complainant = notice_legal.clean_complainant(
+        payload.name if payload else None
+    )
 
     deadline = datetime.now(timezone.utc) + rules.pick_deadline(case)
     due_at = _iso_utc(deadline)
     render_case = {**case, "state": "noticed", "due_at": due_at}
 
     pdf_path = Path(config.PDF_DIR) / f"notice_{case_id}.pdf"
-    notice_legal.render_notice_pdf(render_case, pdf_path)
+    notice_legal.render_notice_pdf(render_case, pdf_path, complainant)
 
     pdf_url = f"/notice_pdf/{case_id}"
     payload = {
@@ -148,6 +155,39 @@ def send_notice(case_id: int) -> NoticeResult:
             {"text": citation["text"], "status": citation["status"]}
             for citation in rules.CITATIONS.values()
         ],
+    )
+
+
+@router.get("/cases/{case_id}/notice_draft", response_model=NoticeDraft)
+def case_notice_draft(
+    case_id: int, name: str | None = None
+) -> NoticeDraft:
+    """The draft notice as text, readable before the clock starts.
+
+    Deterministic: same case, same template, same words. The client may swap
+    the complainant placeholder for a name; nothing else is editable.
+    """
+    case = _get_case(case_id)
+    if case["state"] not in {"confirmed", "noticed", "escalated", "resolved"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Confirm the case in Review before drafting a notice.",
+        )
+
+    deadline = rules.pick_deadline(case)
+    complainant = notice_legal.clean_complainant(name)
+    return NoticeDraft(
+        draft_text=notice_legal.render_notice_text(case, complainant),
+        deadline=notice_legal.formatted_deadline(case),
+        deadline_hours=deadline.total_seconds() / 3600,
+        due_at=case.get("due_at"),
+        citations=[
+            {"text": citation["text"], "status": citation["status"]}
+            for citation in rules.CITATIONS.values()
+            if citation["status"] in {"OK", "VERIFY"}
+            and citation["text"] != rules.CITATIONS["DISCLAIMER"]["text"]
+        ],
+        disclaimer=rules.CITATIONS["DISCLAIMER"]["text"],
     )
 
 
