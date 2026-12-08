@@ -24,6 +24,7 @@ to explain.
 from __future__ import annotations
 
 import base64
+import ipaddress
 import os
 import re
 import threading
@@ -36,18 +37,47 @@ import requests
 
 from . import config
 
-PROVIDER_NAME = "google_vision"
+# --- Providers -------------------------------------------------------------
+# One official reverse-image API at a time. Google Vision accepts both image
+# bytes and a public image URL; the others accept a URL only, so the UI hides
+# the upload tab for them. Select with ONLINE_PROVIDER.
+PROVIDER_GOOGLE_VISION = "google_vision"
+PROVIDER_SERPAPI_GOOGLE_LENS = "serpapi_google_lens"
+PROVIDER_OPENWEB_NINJA = "openwebninja"
+PROVIDER_NAME = PROVIDER_GOOGLE_VISION
+
 GOOGLE_VISION_ENDPOINT = "https://vision.googleapis.com/v1/images:annotate"
-GOOGLE_VISION_TIMEOUT_SECONDS = 15.0
+SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
+OPENWEB_NINJA_ENDPOINT = (
+    "https://api.openwebninja.com/reverse-image-search/reverse-image-search"
+)
+PROVIDER_TIMEOUT_SECONDS = 15.0
+
+_PROVIDER_ALIASES = {
+    "google": PROVIDER_GOOGLE_VISION,
+    "google_vision": PROVIDER_GOOGLE_VISION,
+    "google_cloud_vision": PROVIDER_GOOGLE_VISION,
+    "serpapi": PROVIDER_SERPAPI_GOOGLE_LENS,
+    "serpapi_google_lens": PROVIDER_SERPAPI_GOOGLE_LENS,
+    "google_lens": PROVIDER_SERPAPI_GOOGLE_LENS,
+    "openwebninja": PROVIDER_OPENWEB_NINJA,
+    "openweb_ninja": PROVIDER_OPENWEB_NINJA,
+    "openwebninja_reverse_image": PROVIDER_OPENWEB_NINJA,
+}
+_PROVIDER_KEY_ENV = {
+    PROVIDER_GOOGLE_VISION: "GOOGLE_VISION_API_KEY",
+    PROVIDER_SERPAPI_GOOGLE_LENS: "SERPAPI_API_KEY",
+    PROVIDER_OPENWEB_NINJA: "OPENWEBNINJA_API_KEY",
+}
 
 ACCOUNT_LABEL = "unverified, from URL only"
 
 # Wording is part of the product, not decoration: a match is not proof, and an
 # empty list is not proof of absence.
 DISCLAIMER = (
-    "Matches mean a visually similar image appears on that page. "
+    "A match means a visually similar image appears on that page. "
     "This cannot show who uploaded it, and no results does not mean the "
-    "photo is not online."
+    "image is not online."
 )
 
 _RATE_WINDOW_SECONDS = 3600.0
@@ -92,18 +122,41 @@ class RateLimited(OnlineCheckError):
     """The per-process check budget for the current hour is exhausted."""
 
 
+class InvalidImageURL(OnlineCheckError):
+    """The supplied image URL is not a public http(s) URL."""
+
+
 class ProviderProtocol(Protocol):
     """One official reverse-image API. Implementations must not scrape."""
 
     name: str
+    supports_upload: bool
 
     def search(self, image_bytes: bytes) -> list[dict[str, str]]:
-        """Return page results as ``{"url": ..., "domain": ...}`` dicts."""
+        """Upload-mode search. Return page results as ``{"url", "domain"}``."""
+
+    def search_url(self, image_url: str) -> list[dict[str, str]]:
+        """URL-mode search. The URL is passed through, never fetched here."""
+
+
+def active_provider_name() -> str:
+    """The provider selected by ``ONLINE_PROVIDER`` (default Google Vision)."""
+    raw = os.environ.get("ONLINE_PROVIDER", "").strip().lower()
+    if not raw:
+        return PROVIDER_GOOGLE_VISION
+    return _PROVIDER_ALIASES.get(raw, raw)
+
+
+def provider_supports_upload(name: str | None = None) -> bool:
+    """Only an image-bytes provider can accept an uploaded photo."""
+    return (name or active_provider_name()) == PROVIDER_GOOGLE_VISION
 
 
 def is_configured() -> bool:
-    """True when a provider key is present. Never makes a network call."""
-    return bool(os.environ.get("GOOGLE_VISION_API_KEY", "").strip())
+    """True when the active provider's key is present. No network call."""
+    env_name = _PROVIDER_KEY_ENV.get(active_provider_name())
+    return bool(env_name and os.environ.get(env_name, "").strip())
+
 
 
 def _hostname(url: str) -> str:
@@ -121,6 +174,63 @@ def _hostname(url: str) -> str:
 def domain_of(url: str) -> str:
     """The bare host for a result URL, or an empty string if it has none."""
     return _hostname(url)
+
+
+_PRIVATE_HOSTNAMES = {"localhost", "localhost.localdomain"}
+_PRIVATE_HOST_SUFFIXES = (".localhost", ".local", ".internal", ".home", ".lan")
+
+
+def validate_image_url(url: str) -> str:
+    """Reject non-http, local, private and malformed image URLs.
+
+    The server never fetches the URL: it only hands the string to the provider.
+    This guard keeps the request from pointing a provider (or a future fetcher)
+    at loopback, a private range, or a local file. Hostnames are checked
+    literally; there is deliberately no DNS lookup here.
+    """
+    if not isinstance(url, str):
+        raise InvalidImageURL("Image URL must be text.")
+    value = url.strip()
+    if not value:
+        raise InvalidImageURL("An image URL is required.")
+    if len(value) > 2048:
+        raise InvalidImageURL("The image URL is too long.")
+
+    try:
+        parts = urlsplit(value)
+    except ValueError as exc:
+        raise InvalidImageURL("That image URL is not valid.") from exc
+
+    if parts.scheme not in {"http", "https"}:
+        raise InvalidImageURL(
+            "Image URL must start with http:// or https://. Local files and "
+            "other schemes are not allowed."
+        )
+    if parts.username is not None or parts.password is not None:
+        raise InvalidImageURL("Image URL must not contain a username or password.")
+
+    raw_host = parts.hostname or ""
+    host = raw_host.strip().strip(".").lower()
+    if not host:
+        raise InvalidImageURL("That image URL has no host.")
+    if host in _PRIVATE_HOSTNAMES or host.endswith(_PRIVATE_HOST_SUFFIXES):
+        raise InvalidImageURL(
+            "Image URL must point to a public host, not localhost or a private "
+            "network address."
+        )
+
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise InvalidImageURL(
+            "Image URL must point to a public host, not localhost or a private "
+            "network address."
+        )
+
+    return value
+
 
 
 def platform_guess(host: str) -> str:
@@ -214,6 +324,7 @@ class GoogleVisionProvider:
     """
 
     name = PROVIDER_NAME
+    supports_upload = True
 
     def __init__(self, api_key: str | None = None) -> None:
         key = api_key if api_key is not None else os.environ.get(
@@ -230,14 +341,21 @@ class GoogleVisionProvider:
         """Ask Vision where this image appears. Returns page URLs only."""
         if not isinstance(image_bytes, (bytes, bytearray, memoryview)):
             raise ProviderError("The photo could not be read.")
+        return self._annotate(
+            {"content": base64.b64encode(bytes(image_bytes)).decode("ascii")}
+        )
+
+    def search_url(self, image_url: str) -> list[dict[str, str]]:
+        """Ask Vision about a public image URL. The URL is passed, not fetched."""
+        if not isinstance(image_url, str) or not image_url.strip():
+            raise ProviderError("The image URL could not be read.")
+        return self._annotate({"source": {"imageUri": image_url.strip()}})
+
+    def _annotate(self, image_field: dict) -> list[dict[str, str]]:
         payload = {
             "requests": [
                 {
-                    "image": {
-                        "content": base64.b64encode(bytes(image_bytes)).decode(
-                            "ascii"
-                        )
-                    },
+                    "image": image_field,
                     "features": [{"type": "WEB_DETECTION", "maxResults": 10}],
                 }
             ]
@@ -248,7 +366,7 @@ class GoogleVisionProvider:
                 GOOGLE_VISION_ENDPOINT,
                 params={"key": self._api_key},
                 json=payload,
-                timeout=GOOGLE_VISION_TIMEOUT_SECONDS,
+                timeout=PROVIDER_TIMEOUT_SECONDS,
             )
         except requests.Timeout as exc:
             raise ProviderError(
@@ -260,6 +378,7 @@ class GoogleVisionProvider:
                 "Reverse image search could not reach Google. Check the "
                 "internet connection and try again."
             ) from exc
+
 
         if response.status_code == 400:
             raise ProviderError(
@@ -337,9 +456,227 @@ class GoogleVisionProvider:
         return results
 
 
+def _urls_to_results(urls: list[str]) -> list[dict[str, str]]:
+    seen: set[str] = set()
+    results: list[dict[str, str]] = []
+    for url in urls:
+        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        domain = domain_of(url)
+        if not domain:
+            continue
+        results.append({"url": url, "domain": domain})
+        if len(results) >= 20:
+            break
+    return results
+
+
+class SerpApiGoogleLensProvider:
+    """SerpApi's Google Lens engine. URL-only: it cannot take image bytes."""
+
+    name = PROVIDER_SERPAPI_GOOGLE_LENS
+    supports_upload = False
+
+    def __init__(self, api_key: str | None = None) -> None:
+        key = api_key if api_key is not None else os.environ.get(
+            "SERPAPI_API_KEY", ""
+        )
+        self._api_key = key.strip()
+        if not self._api_key:
+            raise NotConfigured(
+                "Online check is not configured. Set SERPAPI_API_KEY on the "
+                "server to use SerpApi's Google Lens engine."
+            )
+
+    def search(self, image_bytes: bytes) -> list[dict[str, str]]:
+        raise ProviderError(
+            "Upload not supported by this provider. Use an image URL with "
+            "SerpApi Google Lens."
+        )
+
+    def search_url(self, image_url: str) -> list[dict[str, str]]:
+        try:
+            response = requests.get(
+                SERPAPI_ENDPOINT,
+                params={
+                    "engine": "google_lens",
+                    "url": image_url,
+                    "api_key": self._api_key,
+                },
+                timeout=PROVIDER_TIMEOUT_SECONDS,
+            )
+        except requests.Timeout as exc:
+            raise ProviderError(
+                "Reverse image search timed out. Check the internet connection "
+                "and try again."
+            ) from exc
+        except requests.RequestException as exc:
+            raise ProviderError(
+                "Reverse image search could not reach SerpApi. Check the "
+                "internet connection and try again."
+            ) from exc
+
+        if response.status_code in {401, 403}:
+            raise ProviderError(
+                "SerpApi rejected SERPAPI_API_KEY. Check that the key is valid."
+            )
+        if response.status_code == 429:
+            raise ProviderError(
+                "SerpApi says this key has reached its free quota. Wait or "
+                "upgrade the plan, then try again."
+            )
+        if response.status_code >= 400:
+            raise ProviderError(
+                f"Reverse image search failed (SerpApi returned HTTP "
+                f"{response.status_code})."
+            )
+
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise ProviderError(
+                "Reverse image search failed: SerpApi returned an unreadable "
+                "response."
+            ) from exc
+
+        if not isinstance(body, dict):
+            raise ProviderError(
+                "Reverse image search failed: SerpApi returned an unexpected "
+                "response."
+            )
+        if body.get("error"):
+            raise ProviderError(f"SerpApi could not analyse this image: {body['error']}")
+
+        urls: list[str] = []
+        for item in body.get("visual_matches") or []:
+            if not isinstance(item, dict):
+                continue
+            url = item.get("link") or item.get("source")
+            if isinstance(url, str):
+                urls.append(url)
+        return _urls_to_results(urls)
+
+
+class OpenWebNinjaProvider:
+    """OpenWeb Ninja Reverse Image Search. URL-only, x-api-key auth."""
+
+    name = PROVIDER_OPENWEB_NINJA
+    supports_upload = False
+
+    def __init__(self, api_key: str | None = None) -> None:
+        key = api_key if api_key is not None else os.environ.get(
+            "OPENWEBNINJA_API_KEY", ""
+        )
+        self._api_key = key.strip()
+        if not self._api_key:
+            raise NotConfigured(
+                "Online check is not configured. Set OPENWEBNINJA_API_KEY on "
+                "the server to use OpenWeb Ninja Reverse Image Search."
+            )
+
+    def search(self, image_bytes: bytes) -> list[dict[str, str]]:
+        raise ProviderError(
+            "Upload not supported by this provider. Use an image URL with "
+            "OpenWeb Ninja."
+        )
+
+    def search_url(self, image_url: str) -> list[dict[str, str]]:
+        try:
+            response = requests.get(
+                OPENWEB_NINJA_ENDPOINT,
+                headers={"x-api-key": self._api_key},
+                params={"url": image_url, "limit": 20},
+                timeout=PROVIDER_TIMEOUT_SECONDS,
+            )
+        except requests.Timeout as exc:
+            raise ProviderError(
+                "Reverse image search timed out. Check the internet connection "
+                "and try again."
+            ) from exc
+        except requests.RequestException as exc:
+            raise ProviderError(
+                "Reverse image search could not reach OpenWeb Ninja. Check the "
+                "internet connection and try again."
+            ) from exc
+
+        if response.status_code in {401, 403}:
+            raise ProviderError(
+                "OpenWeb Ninja rejected OPENWEBNINJA_API_KEY. Check that the "
+                "key is valid."
+            )
+        if response.status_code == 429:
+            raise ProviderError(
+                "OpenWeb Ninja says this key has reached its free quota. Wait "
+                "or upgrade the plan, then try again."
+            )
+        if response.status_code >= 400:
+            raise ProviderError(
+                f"Reverse image search failed (OpenWeb Ninja returned HTTP "
+                f"{response.status_code})."
+            )
+
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise ProviderError(
+                "Reverse image search failed: OpenWeb Ninja returned an "
+                "unreadable response."
+            ) from exc
+        if not isinstance(body, dict):
+            raise ProviderError(
+                "Reverse image search failed: OpenWeb Ninja returned an "
+                "unexpected response."
+            )
+
+        items: list[object] = []
+        for key in (
+            "data",
+            "results",
+            "reverse_image_search",
+            "exact_matches",
+            "visual_matches",
+            "matches",
+        ):
+            value = body.get(key)
+            if isinstance(value, list):
+                items.extend(value)
+            elif isinstance(value, dict):
+                for inner in ("results", "data", "matches", "pages"):
+                    nested = value.get(inner)
+                    if isinstance(nested, list):
+                        items.extend(nested)
+
+        urls: list[str] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            url = (
+                item.get("link")
+                or item.get("url")
+                or item.get("page_url")
+                or item.get("source")
+            )
+            if isinstance(url, str):
+                urls.append(url)
+        return _urls_to_results(urls)
+
+
 def get_provider() -> ProviderProtocol:
     """The one configured provider. Raises ``NotConfigured`` without a key."""
-    return GoogleVisionProvider()
+    name = active_provider_name()
+    if name == PROVIDER_GOOGLE_VISION:
+        return GoogleVisionProvider()
+    if name == PROVIDER_SERPAPI_GOOGLE_LENS:
+        return SerpApiGoogleLensProvider()
+    if name == PROVIDER_OPENWEB_NINJA:
+        return OpenWebNinjaProvider()
+    raise NotConfigured(
+        f"Unknown ONLINE_PROVIDER {name!r}. Use google_vision, "
+        "serpapi_google_lens, or openwebninja."
+    )
 
 
 def _prune_locked(now: float, limit: int) -> None:

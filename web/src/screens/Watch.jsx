@@ -32,8 +32,11 @@ function messageOf(error) {
 }
 
 const ONLINE_CONSENT_TEXT =
-  'This photo will be sent to Google for reverse image search. Only check a ' +
-  'photo of yourself, or of someone who is present and has agreed.';
+  'This image will be sent to a third-party search API. Only check an image ' +
+  'of yourself, or of someone who is present and has agreed.';
+
+const ONLINE_DISABLED_TEXT =
+  'Online check is off. Set ONLINE_CHECK=1 and an API key to enable it.';
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -53,38 +56,58 @@ function fileToBase64(file) {
  * ONLINE_CHECK=true. The consent text appears before the photo picker, and the
  * photo is read into memory only; the panel never writes it to storage.
  */
-function OnlineCheckPanel() {
-  const [status, setStatus] = useState(null);
+function platformTag(platformGuess) {
+  if (platformGuess === 'instagram.com') return 'instagram';
+  if (platformGuess === 'x.com') return 'x';
+  if (platformGuess === 'facebook.com') return 'facebook';
+  return 'other';
+}
+
+function OnlineCheckPanel({ open, onClose, status }) {
+  const enabled = Boolean(status && status.enabled);
+  const configured = Boolean(status && status.configured);
+  const supportsUpload = Boolean(status && status.supports_upload);
+
+  const [mode, setMode] = useState('url');
   const [subjectLabel, setSubjectLabel] = useState('');
   const [consent, setConsent] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    let alive = true;
-    onlineStatus()
-      .then((body) => {
-        if (alive) setStatus(body || null);
-      })
-      .catch(() => {
-        // If the probe fails, hide the panel: optional means optional.
-        if (alive) setStatus(null);
-      });
+    if (!open) return;
+    setMode('url');
+    setError('');
+    setResult(null);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    function onKey(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
     return () => {
-      alive = false;
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [open, onClose]);
 
-  if (!status || status.enabled !== true) return null;
+  if (!open) return null;
 
-  const configured = status.configured === true;
+  const hasInput =
+    mode === 'upload' ? file !== null : imageUrl.trim().length > 0;
   const ready =
+    enabled &&
     configured &&
     consent &&
     subjectLabel.trim().length > 0 &&
-    file !== null &&
+    hasInput &&
     !busy;
   const results = result && Array.isArray(result.results) ? result.results : [];
 
@@ -95,8 +118,15 @@ function OnlineCheckPanel() {
     setError('');
     setResult(null);
     try {
-      const photo = await fileToBase64(file);
-      const body = await onlineCheck(subjectLabel.trim(), true, photo);
+      let body;
+      if (mode === 'upload') {
+        const photoBase64 = await fileToBase64(file);
+        body = await onlineCheck(subjectLabel.trim(), true, { photoBase64 });
+      } else {
+        body = await onlineCheck(subjectLabel.trim(), true, {
+          imageUrl: imageUrl.trim(),
+        });
+      }
       setResult(body);
     } catch (failure) {
       setError(messageOf(failure));
@@ -106,140 +136,250 @@ function OnlineCheckPanel() {
   }
 
   return (
-    <details className="panel mt-8 overflow-hidden">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-[#faf8f1] sm:px-6">
-        <span>
-          <span className="eyebrow block text-[9.5px] text-[#8b8e83]">Optional</span>
-          <span className="mt-1 block text-[15px] font-semibold text-[#22241c]">
-            Online Check (optional, needs internet)
-          </span>
-        </span>
-        <span className="flex items-center gap-2">
-          <span className="chip chip-line">sends one photo to Google</span>
-          <span
-            className="details-plus mono grid h-6 w-6 place-items-center rounded-full border border-[#d7d1c2] text-[14px] leading-none text-[#5f6258]"
-            aria-hidden="true"
-          >
-            +
-          </span>
-        </span>
-      </summary>
-
-      <div className="border-t border-[#ece8dc] px-5 py-5 sm:px-6">
-        <p className="rounded-lg border-l-2 border-[#c99b2e] bg-[#fdf7e5] px-3.5 py-3 text-[13px] leading-[1.6] text-[#6e4a00]">
-          {ONLINE_CONSENT_TEXT}
-        </p>
-
-        {!configured ? (
-          <div className="alert alert-error mt-4" role="alert">
-            Online check is enabled, but the server has no GOOGLE_VISION_API_KEY.
-            Nothing will be sent.
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#f1eee4]/85 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Online check"
+    >
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-6">
+        <div className="w-full max-w-[680px] overflow-hidden rounded-2xl border border-[#e1dccd] bg-[#fcfbf7] shadow-[0_30px_100px_-40px_rgba(21,22,15,0.55)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece8dc] px-5 py-3.5 sm:px-6">
+            <div>
+              <p className="eyebrow">ONLINE CHECK</p>
+              <p className="mt-1 text-[12px] text-[#72756b]">
+                One image, one official reverse-image API.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {busy ? (
+                <span className="chip chip-ice" role="status">
+                  ONLINE: sent to a search API
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-quiet px-3 py-1.5 text-[12px]"
+                onClick={onClose}
+              >
+                Close &times;
+              </button>
+            </div>
           </div>
-        ) : null}
 
-        <form onSubmit={submit} className="mt-4 space-y-4">
-          <label className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#34372e]">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => setConsent(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#15160f]"
-            />
-            <span>I have consent to check this photo.</span>
-          </label>
-
-          <label className="block">
-            <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
-              Whose photo is this? (name or nickname)
-            </span>
-            <input
-              type="text"
-              className="field max-w-[360px]"
-              value={subjectLabel}
-              onChange={(event) => setSubjectLabel(event.target.value)}
-              maxLength={200}
-              placeholder="e.g. Ananya Demo"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
-              Photo of one person
-            </span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => {
-                const chosen =
-                  event.target.files && event.target.files[0]
-                    ? event.target.files[0]
-                    : null;
-                setFile(chosen);
-                setResult(null);
-                setError('');
-              }}
-              className="block w-full max-w-[360px] text-[12.5px] text-[#5f6258] file:mr-3 file:rounded-lg file:border file:border-[#d7d1c2] file:bg-white file:px-3 file:py-2 file:text-[12.5px] file:font-semibold file:text-[#22241c] hover:file:bg-[#faf8f1]"
-            />
-          </label>
-
-          <button type="submit" className="btn btn-primary" disabled={!ready}>
-            {busy ? 'Checking…' : 'Check this photo'}
-          </button>
-        </form>
-
-        {error ? (
-          <div className="alert alert-error mt-4" role="alert">
-            {error}
-          </div>
-        ) : null}
-
-        {result ? (
-          <div className="mt-5" aria-live="polite">
-            <p className="text-[13.5px] font-medium text-[#34372e]">
-              {results.length === 0
-                ? 'No matching pages were returned.'
-                : `This photo appears on ${results.length} page${
-                    results.length === 1 ? '' : 's'
-                  }:`}
+          <div className="px-5 py-5 sm:px-6">
+            <p className="rounded-lg border-l-2 border-[#c99b2e] bg-[#fdf7e5] px-3.5 py-3 text-[13px] leading-[1.6] text-[#6e4a00]">
+              {ONLINE_CONSENT_TEXT}
             </p>
 
-            {results.length > 0 ? (
-              <ul className="mt-3 divide-y divide-[#ece8dc] rounded-lg border border-[#ece8dc] bg-white">
-                {results.map((item) => (
-                  <li key={item.url} className="px-4 py-3">
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="mono break-all text-[12px] text-[#12354e] underline decoration-[#b9c9d3] underline-offset-2 hover:decoration-[#12354e]"
-                    >
-                      {item.url}
-                    </a>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6c6f65]">
-                      <span className="chip chip-line">{item.domain}</span>
-                      <span className="chip chip-line">{item.platform_guess}</span>
-                      <span>
-                        {item.possible_account
-                          ? `possible account ${item.possible_account} (${item.possible_account_label})`
-                          : 'no clear account in the URL'}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            {!enabled ? (
+              <div
+                className="mt-4 rounded-lg border border-[#ded9cc] bg-[#f7f5ee] px-3.5 py-3 text-[13px] leading-[1.6] text-[#4d5148]"
+                role="status"
+              >
+                {ONLINE_DISABLED_TEXT}
+              </div>
             ) : null}
 
-            <p className="mt-3 text-[11.5px] leading-[1.65] text-[#6c6f65]">
-              {result.disclaimer}
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-[1.65] text-[#8b8e83]">
-              Checked {new Date(result.checked_at).toLocaleString()}. These are page
-              URLs only; nothing was fetched or verified.
-            </p>
+            {enabled && !configured ? (
+              <div className="alert alert-error mt-4" role="alert">
+                Online check is enabled, but the server has no API key. Nothing
+                will be sent.
+              </div>
+            ) : null}
+
+            {enabled ? (
+              <form onSubmit={submit} className="mt-4 space-y-4">
+                <label className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#34372e]">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(event) => setConsent(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#15160f]"
+                  />
+                  <span>They agreed / this is me</span>
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
+                    Who is this? (name or nickname)
+                  </span>
+                  <input
+                    type="text"
+                    className="field max-w-[360px]"
+                    value={subjectLabel}
+                    onChange={(event) => setSubjectLabel(event.target.value)}
+                    maxLength={200}
+                    placeholder="e.g. Ananya Demo"
+                  />
+                </label>
+
+                <div>
+                  <div
+                    className="flex flex-wrap gap-1 rounded-lg border border-[#ded9cc] bg-[#f7f5ee] p-1"
+                    role="tablist"
+                    aria-label="Image input"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === 'url'}
+                      onClick={() => {
+                        setMode('url');
+                        setError('');
+                        setResult(null);
+                      }}
+                      className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition ${
+                        mode === 'url'
+                          ? 'bg-[#15160f] text-[#fbfaf5]'
+                          : 'text-[#5f6258] hover:text-[#15160f]'
+                      }`}
+                    >
+                      Image URL
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === 'upload'}
+                      disabled={!supportsUpload}
+                      onClick={() => {
+                        if (!supportsUpload) return;
+                        setMode('upload');
+                        setError('');
+                        setResult(null);
+                      }}
+                      className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition ${
+                        mode === 'upload'
+                          ? 'bg-[#15160f] text-[#fbfaf5]'
+                          : 'text-[#5f6258] hover:text-[#15160f]'
+                      } disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      Upload photo
+                    </button>
+                  </div>
+                  {!supportsUpload ? (
+                    <p className="mt-1.5 text-[11px] text-[#8b8e83]">
+                      Not available with the current provider
+                    </p>
+                  ) : null}
+                </div>
+
+                {mode === 'url' ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
+                      Public image URL
+                    </span>
+                    <input
+                      type="url"
+                      className="field w-full max-w-[520px]"
+                      value={imageUrl}
+                      onChange={(event) => {
+                        setImageUrl(event.target.value);
+                        setResult(null);
+                        setError('');
+                      }}
+                      placeholder="https://example.com/photo.jpg"
+                      maxLength={2048}
+                    />
+                    <span className="mt-1.5 block text-[11px] leading-relaxed text-[#8b8e83]">
+                      The URL is passed to the provider. Parchahi never fetches
+                      the page or previews the image.
+                    </span>
+                  </label>
+                ) : (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
+                      Photo of one person
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(event) => {
+                        const chosen =
+                          event.target.files && event.target.files[0]
+                            ? event.target.files[0]
+                            : null;
+                        setFile(chosen);
+                        setResult(null);
+                        setError('');
+                      }}
+                      className="block w-full max-w-[360px] text-[12.5px] text-[#5f6258] file:mr-3 file:rounded-lg file:border file:border-[#d7d1c2] file:bg-white file:px-3 file:py-2 file:text-[12.5px] file:font-semibold file:text-[#22241c] hover:file:bg-[#faf8f1]"
+                    />
+                  </label>
+                )}
+
+                <button type="submit" className="btn btn-primary" disabled={!ready}>
+                  {busy ? 'Checking…' : 'Check'}
+                </button>
+              </form>
+            ) : null}
+
+            {error ? (
+              <div className="alert alert-error mt-4" role="alert">
+                {error}
+              </div>
+            ) : null}
+
+            {result ? (
+              <div className="mt-5" aria-live="polite">
+                <p className="text-[13.5px] font-medium text-[#34372e]">
+                  {results.length === 0
+                    ? 'No matching pages were returned.'
+                    : `This image appears on ${results.length} page${
+                        results.length === 1 ? '' : 's'
+                      }:`}
+                </p>
+
+                {results.length > 0 ? (
+                  <ul className="mt-3 divide-y divide-[#ece8dc] rounded-lg border border-[#ece8dc] bg-white">
+                    {results.map((item) => (
+                      <li key={item.url} className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="mono text-[11px] font-medium text-[#15160f]">
+                            {item.domain}
+                          </span>
+                          <span className="chip chip-line">
+                            {platformTag(item.platform_guess)}
+                          </span>
+                          <span className="text-[11.5px] text-[#6c6f65]">
+                            appears on
+                          </span>
+                        </div>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mono mt-1 block break-all text-[12px] text-[#12354e] underline decoration-[#b9c9d3] underline-offset-2 hover:decoration-[#12354e]"
+                        >
+                          {item.url}
+                        </a>
+                        {item.possible_account ? (
+                          <p className="mt-1.5 text-[11.5px] text-[#6c6f65]">
+                            possible account:{' '}
+                            <span className="mono text-[11.5px] text-[#34372e]">
+                              {item.possible_account}
+                            </span>{' '}
+                            ({item.possible_account_label})
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <p className="mt-3 text-[11.5px] leading-[1.65] text-[#6c6f65]">
+                  {result.disclaimer}
+                </p>
+                <p className="mt-1.5 text-[11.5px] leading-[1.65] text-[#8b8e83]">
+                  Checked {new Date(result.checked_at).toLocaleString()}. These
+                  are page URLs only; nothing was fetched or verified.
+                </p>
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </div>
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -262,6 +402,23 @@ export default function Watch({ userId, goTo, setCases, refreshCases }) {
   const [newCases, setNewCases] = useState(null);
   const [openCases, setOpenCases] = useState(null);
   const [error, setError] = useState('');
+  const [onlineStatusInfo, setOnlineStatusInfo] = useState(null);
+  const [onlineOpen, setOnlineOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    onlineStatus()
+      .then((body) => {
+        if (alive) setOnlineStatusInfo(body || null);
+      })
+      .catch(() => {
+        // Optional means optional: a failed probe leaves the panel disabled.
+        if (alive) setOnlineStatusInfo(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const scanComplete = newCases !== null;
 
@@ -474,7 +631,19 @@ export default function Watch({ userId, goTo, setCases, refreshCases }) {
                   Eight demo posts. This list is a display copy of the local corpus.
                 </p>
               </div>
-              <span className="chip chip-line">{DEMO_FEED.length} posts</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  className="btn btn-ghost px-4 py-2 text-[12.5px]"
+                  onClick={() => setOnlineOpen(true)}
+                >
+                  Online check
+                </button>
+                <span className="mono text-[8px] uppercase tracking-[0.16em] text-[#9a9d91]">
+                  OPTIONAL &middot; NEEDS INTERNET
+                </span>
+                <span className="chip chip-line">{DEMO_FEED.length} posts</span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -581,7 +750,15 @@ export default function Watch({ userId, goTo, setCases, refreshCases }) {
         </aside>
       </div>
 
-      <OnlineCheckPanel />
+      <p className="mt-6 px-1 text-[11.5px] leading-relaxed text-[#7d8076]">
+        Online check is separate from the offline demo.
+      </p>
+
+      <OnlineCheckPanel
+        open={onlineOpen}
+        onClose={() => setOnlineOpen(false)}
+        status={onlineStatusInfo}
+      />
     </section>
   );
 }
