@@ -12,6 +12,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { listCases, loadDemo, onlineCheck, onlineStatus, scan } from '../api';
 
 // Mirrors app/demo/corpus.json. Eight posts, one story.
@@ -85,6 +86,10 @@ function OnlineCheckPanel({ open, onClose, status }) {
   }, [open]);
 
   useEffect(() => {
+    if (!supportsUpload && mode !== 'url') setMode('url');
+  }, [supportsUpload, mode]);
+
+  useEffect(() => {
     if (!open) return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -135,15 +140,15 @@ function OnlineCheckPanel({ open, onClose, status }) {
     }
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-[#f1eee4]/85 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Online check"
     >
-      <div className="flex min-h-full items-center justify-center p-3 sm:p-6">
-        <div className="w-full max-w-[680px] overflow-hidden rounded-2xl border border-[#e1dccd] bg-[#fcfbf7] shadow-[0_30px_100px_-40px_rgba(21,22,15,0.55)]">
+      <div className="flex min-h-full justify-center p-3 sm:p-6">
+        <div className="my-auto w-full max-w-[680px] overflow-hidden rounded-2xl border border-[#e1dccd] bg-[#fcfbf7] shadow-[0_30px_100px_-40px_rgba(21,22,15,0.55)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece8dc] px-5 py-3.5 sm:px-6">
             <div>
               <p className="eyebrow">ONLINE CHECK</p>
@@ -214,9 +219,9 @@ function OnlineCheckPanel({ open, onClose, status }) {
                   />
                 </label>
 
-                <div>
+                {supportsUpload ? (
                   <div
-                    className="flex flex-wrap gap-1 rounded-lg border border-[#ded9cc] bg-[#f7f5ee] p-1"
+                    className="inline-flex flex-wrap gap-1 rounded-lg border border-[#ded9cc] bg-[#f7f5ee] p-1"
                     role="tablist"
                     aria-label="Image input"
                   >
@@ -241,9 +246,7 @@ function OnlineCheckPanel({ open, onClose, status }) {
                       type="button"
                       role="tab"
                       aria-selected={mode === 'upload'}
-                      disabled={!supportsUpload}
                       onClick={() => {
-                        if (!supportsUpload) return;
                         setMode('upload');
                         setError('');
                         setResult(null);
@@ -252,17 +255,12 @@ function OnlineCheckPanel({ open, onClose, status }) {
                         mode === 'upload'
                           ? 'bg-[#15160f] text-[#fbfaf5]'
                           : 'text-[#5f6258] hover:text-[#15160f]'
-                      } disabled:cursor-not-allowed disabled:opacity-40`}
+                      }`}
                     >
                       Upload photo
                     </button>
                   </div>
-                  {!supportsUpload ? (
-                    <p className="mt-1.5 text-[11px] text-[#8b8e83]">
-                      Not available with the current provider
-                    </p>
-                  ) : null}
-                </div>
+                ) : null}
 
                 {mode === 'url' ? (
                   <label className="block">
@@ -379,7 +377,8 @@ function OnlineCheckPanel({ open, onClose, status }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
