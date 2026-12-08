@@ -146,6 +146,18 @@ def embed(image_bytes: bytes) -> np.ndarray | None:
     return _l2_normalise(face.embedding)
 
 
+def count_faces(image_bytes: bytes) -> int:
+    """Count detectable faces in memory, without producing an embedding.
+
+    Used by the optional online check to enforce "one person per check". The
+    image is decoded, inspected and discarded. Nothing is written to disk and
+    no embedding is returned or stored.
+    """
+    image = decode_bgr(image_bytes)
+    app = _get_app()
+    return len(app.get(image))
+
+
 def similarity(a: np.ndarray, b: np.ndarray) -> float:
     """Cosine similarity between two embeddings (both sides normalised)."""
     if a is None or b is None:

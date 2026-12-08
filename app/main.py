@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db
-from .routers import cases, vision
+from .routers import cases, online, vision
 
 
 @asynccontextmanager
@@ -22,6 +22,7 @@ app = FastAPI(title="Parchahi", version="0.1.0", lifespan=lifespan)
 
 app.include_router(vision.router)
 app.include_router(cases.router)
+app.include_router(online.router)
 
 
 @app.get("/health")

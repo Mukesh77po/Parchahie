@@ -36,5 +36,9 @@ PyWavelets==1.10.0
 c2pa-python==0.39.1
 reportlab==5.1.3
 
+# --- Optional online check (OFF by default) --------------------------------
+# Only imported when ONLINE_CHECK=true. The offline demo never uses it.
+requests==2.34.2
+
 # --- Tests -----------------------------------------------------------------
 pytest==9.2.0

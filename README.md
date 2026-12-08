@@ -24,7 +24,9 @@ The frontend has exactly four screens:
 
 A persistent `DRY RUN` badge appears on every screen, and the shell has one
 progress indicator: Enroll → Watch → Review → Enforce. There is no login, no
-settings, and no other navigation.
+settings, and no other navigation. An optional collapsed **Online Check**
+panel can appear at the bottom of Watch, but only when the server enables it;
+it is not a fifth screen.
 
 ## 90-second demo script
 
@@ -107,6 +109,11 @@ discards changed citations/disclaimers, and the template remains the fallback.
 - **No sensitive data to an LLM.** No image, face embedding, or enrolled user
   name is ever sent to a language model. There is no remote submission or
   third-party analytics path in this build.
+- **The online check is opt-in and memory-only.** Only when `ONLINE_CHECK=true`
+  and the person ticks consent is one photo sent to Google Cloud Vision. It is
+  not stored; the audit row keeps only a label, timestamp, result count, and
+  provider. With the flag false (the default), no online route can touch a
+  photo.
 - **Offline demo.** The corpus, images, and SQLite database are local. Model
   weights are fetched once by `scripts/prefetch_models.py`, never at runtime.
 
@@ -184,6 +191,8 @@ Useful environment variables:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DRY_RUN` | `true` | Demo endpoints and timewarp are refused when false |
+| `ONLINE_CHECK` | `false` | Optional online reverse-image panel; off means checks return 403 |
+| `GOOGLE_VISION_API_KEY` | unset | Provider key, only read when `ONLINE_CHECK=true` |
 | `PARCHAHI_HOST` | `127.0.0.1` | Bind address |
 | `PARCHAHI_PORT` | `8000` | Port |
 | `PARCHAHI_DB_PATH` | `data/netra.db` | SQLite file |
@@ -211,6 +220,53 @@ npm run build
 Then commit the regenerated `web/dist/` and start `python serve.py` from the
 repository root.
 
+## Optional online check (off by default)
+
+The offline demo never uses the network. A separate, opt-in panel at the bottom
+of Watch can ask **one official reverse-image API** — Google Cloud Vision Web
+Detection — whether a photo appears elsewhere. It is deliberately narrow:
+
+- **Off unless enabled.** `ONLINE_CHECK` defaults to `false`. While false,
+  `GET /online/status` reports `enabled: false`, the Watch panel is hidden, and
+  `POST /online/check` returns `403`. The status probe is the one online route
+  that stays readable while disabled, because the UI needs it to hide the panel.
+  The rest of the app is unchanged.
+- **Consent first.** The panel shows, before a file can be chosen: “This photo
+  will be sent to Google for reverse image search. Only check a photo of
+  yourself, or of someone who is present and has agreed.” A checkbox and a
+  subject label (name or nickname) are both required; the server re-checks both.
+- **One person per check.** The photo is decoded in memory and the local face
+  model must find exactly one face. Zero or several faces return `400`.
+- **One official provider, no scraping.** `GOOGLE_VISION_API_KEY` is read from
+  the environment. A missing key returns a clear `503 not configured`. There is
+  no login, no headless browser, no page fetch, and no scraping fallback.
+- **URL-only interpretation.** For every page URL the API returns the domain, a
+  `platform_guess` from the hostname, and a `possible_account` parsed from the
+  path only when the pattern is clear. The account guess is always labelled
+  `unverified, from URL only`. Result URLs are not fetched.
+- **Honest wording.** The response says a visually similar image *appears on* a
+  page. It never says who uploaded it, and an empty list never means the photo
+  is not online.
+- **Bounded and audited.** At most 5 checks per process per rolling hour, with
+  no batch endpoint. Each completed check writes one row to `online_checks`
+  (`subject_label`, `consent_at`, `result_count`, `provider`) with no image,
+  embedding, or URL. It never creates a case or an event.
+- **In memory only.** The photo and any face work stay in memory. Nothing is
+  written to disk, no embedding is stored, and no image or embedding is sent to
+  an LLM.
+
+Enable it for a local session only:
+
+```powershell
+$env:ONLINE_CHECK = "true"
+$env:GOOGLE_VISION_API_KEY = "<your-key>"
+python serve.py
+```
+
+`GET /online/status` returns `{"enabled": true, "configured": true}` once the key
+is present. Unset both variables to return to the fully offline demo. The tests
+mock the provider and never call Google.
+
 ## Honest limits
 
 - **Detection is one signal, and it is imperfect.** The face matcher uses a
@@ -235,6 +291,10 @@ repository root.
   without a licence from InsightFace. This repository is a hackathon prototype.
 - **Nothing is filed.** `DRY_RUN` defaults to true, timewarp reads the corpus
   flag, and there is no submission transport anywhere in the code.
+- **Online results are not proof.** The optional Google check lists pages where
+  a visually similar image appears. It cannot identify the uploader, may miss
+  pages, and a URL-only account guess can be wrong. The feature is off by
+  default, limited to five checks per process per hour, and never scrapes.
 
 ## Credits
 
@@ -244,6 +304,7 @@ repository root.
 | [Uvicorn](https://www.uvicorn.org/) | ASGI server | BSD-3-Clause |
 | [Pydantic](https://docs.pydantic.dev/) | request/response models | MIT |
 | [HTTPX](https://www.python-httpx.org/) | `TestClient` transport | BSD-3-Clause |
+| [requests](https://requests.readthedocs.io/) | optional Vision HTTPS call | Apache-2.0 |
 | [python-multipart](https://github.com/Kludex/python-multipart) | form parsing support | Apache-2.0 |
 | [Pillow](https://python-pillow.org/) | image decode, thumbnails, blur | HPND (MIT-CMU) |
 | [NumPy](https://numpy.org/) | embedding math | BSD-3-Clause |
@@ -271,20 +332,24 @@ Models and data:
   (`tiny-sample.zip`, StyleGAN / Stable Diffusion generations, no real people).
   The dataset card states no explicit licence; the derived images are used for
   this offline demo only. Exact source files are listed in `DEMO_CONSENT.md`.
+- **Optional online provider:** [Google Cloud Vision Web Detection](https://cloud.google.com/vision/docs/detecting-web).
+  Used only when `ONLINE_CHECK=true` with a `GOOGLE_VISION_API_KEY`, and subject
+  to Google Cloud terms and pricing. The app sends one image per consented
+  check and does not fetch the returned pages.
 
 ## Layout
 
 ```text
 app/
   main.py config.py db.py models.py
-  face.py cluster.py signals.py feed.py onnx_session.py
-  routers/vision.py cases.py
+  face.py cluster.py signals.py feed.py onnx_session.py online_check.py
+  routers/vision.py cases.py online.py
   legal/rules.py notice.py packet.py pdf.py
   legal/templates/notice.html packet.html
   demo/corpus.json seed.py enroll/ images/
 scripts/prefetch_models.py smoke_deps.py
 tests/test_legal.py test_api.py test_enroll.py test_match.py
-      test_cluster.py test_e2e.py
+      test_cluster.py test_e2e.py test_online.py
 web/
   src/App.jsx api.js index.css main.jsx
   src/screens/Enroll.jsx Watch.jsx Review.jsx Enforce.jsx

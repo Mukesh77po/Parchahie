@@ -115,6 +115,17 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_cases_user_id ON cases(user_id);
             CREATE INDEX IF NOT EXISTS idx_events_case_id ON events(case_id);
+
+            -- Audit only. Deliberately no image, no embedding, no URLs, and no
+            -- link to the cases/events tables: an online check never becomes a
+            -- case by itself.
+            CREATE TABLE IF NOT EXISTS online_checks (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                subject_label   TEXT NOT NULL,
+                consent_at      TEXT NOT NULL,
+                result_count    INTEGER NOT NULL DEFAULT 0,
+                provider        TEXT NOT NULL
+            );
             """
         )
         connection.commit()
@@ -306,6 +317,48 @@ def list_events(case_id: int) -> list[dict[str, Any]]:
         rows = connection.execute(
             "SELECT * FROM events WHERE case_id = ? ORDER BY id ASC",
             (case_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def record_online_check(
+    subject_label: str,
+    consent_at: Any,
+    result_count: int,
+    provider: str,
+) -> int:
+    """Write the minimal audit row for a completed online check.
+
+    No image, embedding, or result URL is accepted here by design. This never
+    touches the cases or events tables.
+    """
+    connection = _connect()
+    try:
+        cursor = connection.execute(
+            "INSERT INTO online_checks "
+            "(subject_label, consent_at, result_count, provider) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                str(subject_label),
+                _as_due_at(consent_at),
+                int(result_count),
+                str(provider),
+            ),
+        )
+        connection.commit()
+        return int(cursor.lastrowid)
+    finally:
+        connection.close()
+
+
+def list_online_checks() -> list[dict[str, Any]]:
+    """Audit rows only. Used by tests and a human reviewing what was checked."""
+    connection = _connect()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM online_checks ORDER BY id ASC"
         ).fetchall()
         return [dict(row) for row in rows]
     finally:
