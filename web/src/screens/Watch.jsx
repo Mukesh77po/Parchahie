@@ -1,14 +1,14 @@
 /**
- * Watch screen (A-owned, Part 3A).
+ * Watch screen.
  *
  * Loads the seeded local corpus, lists those 8 posts, then runs one scan against
  * the current face print. The feed below is a display copy of
  * app/demo/corpus.json; the server remains the source of truth for the scan.
  *
- * API contract (B-owned web/src/api.js):
+ * API contract (web/src/api.js):
  *   loadDemo(userId) -> {posts_loaded}
  *   scan(userId)     -> {new_cases, scanned}
- * The screen also tolerates B's older Scan shape ({scanned, found}).
+ * The screen also tolerates the older Scan shape ({scanned, found}).
  */
 
 import React, { useEffect, useState } from 'react';
@@ -25,171 +25,6 @@ const DEMO_FEED = [
   { id: 'post-07', platform: 'x', postUrl: 'https://example.invalid/status/post-07', intimate: false, label: false, live: true },
   { id: 'post-08', platform: 'reddit', postUrl: 'https://example.invalid/r/post-08', intimate: false, label: false, live: true },
 ];
-
-const colors = {
-  bg: '#020617',
-  card: 'rgba(15, 23, 42, 0.6)',
-  line: '#1e293b',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  accent: '#2dd4bf',
-  ok: '#6ee7b7',
-  warn: '#fcd34d',
-  error: '#fda4af',
-};
-
-const s = {
-  page: {
-    background: 'transparent',
-    color: colors.text,
-    padding: '0 0 48px',
-  },
-  wrap: { maxWidth: 900, margin: '0 auto' },
-  kicker: {
-    color: colors.accent,
-    fontSize: 12,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-    margin: '0 0 10px',
-  },
-  h1: { fontSize: 32, lineHeight: 1.2, margin: '0 0 12px' },
-  lede: { color: colors.muted, fontSize: 16, lineHeight: 1.6, margin: '0 0 24px' },
-  card: {
-    background: colors.card,
-    border: `1px solid ${colors.line}`,
-    borderRadius: 14,
-    padding: 22,
-    marginBottom: 18,
-  },
-  row: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
-  button: {
-    appearance: 'none',
-    border: `1px solid ${colors.line}`,
-    background: 'rgba(30, 41, 59, 0.6)',
-    color: colors.text,
-    borderRadius: 8,
-    padding: '11px 16px',
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  primary: {
-    appearance: 'none',
-    border: '1px solid #0d9488',
-    background: '#14b8a6',
-    color: '#04231f',
-    borderRadius: 8,
-    padding: '11px 18px',
-    fontSize: 14,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  buttonDisabled: { opacity: 0.45, cursor: 'not-allowed' },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
-  th: {
-    textAlign: 'left',
-    color: colors.muted,
-    fontWeight: 600,
-    padding: '8px 10px',
-    borderBottom: `1px solid ${colors.line}`,
-    whiteSpace: 'nowrap',
-  },
-  td: {
-    padding: '9px 10px',
-    borderBottom: `1px solid ${colors.line}`,
-    verticalAlign: 'top',
-  },
-  url: { color: colors.muted, fontSize: 12, wordBreak: 'break-all' },
-  flag: {
-    display: 'inline-block',
-    borderRadius: 999,
-    padding: '1px 8px',
-    fontSize: 11,
-    border: `1px solid ${colors.line}`,
-    color: colors.muted,
-    marginRight: 4,
-  },
-  flagOn: { borderColor: '#4b3b1c', color: colors.warn },
-  statusText: { color: colors.muted, fontSize: 12, whiteSpace: 'nowrap' },
-  counter: {
-    display: 'flex',
-    alignItems: 'baseline',
-    gap: 10,
-    marginTop: 14,
-    flexWrap: 'wrap',
-  },
-  bigNumber: { fontSize: 30, fontWeight: 800, lineHeight: 1 },
-  bigLabel: { color: colors.muted, fontSize: 14 },
-  pulse: {
-    display: 'inline-block',
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-    background: colors.warn,
-    marginRight: 8,
-    boxShadow: '0 0 0 4px rgba(255, 207, 112, 0.15)',
-  },
-  status: (kind) => ({
-    marginTop: 14,
-    borderRadius: 10,
-    padding: '12px 14px',
-    fontSize: 14,
-    lineHeight: 1.5,
-    border: `1px solid ${
-      kind === 'error' ? '#5b2b2b' : kind === 'ok' ? '#24503f' : colors.line
-    }`,
-    background: kind === 'error' ? '#2a1717' : kind === 'ok' ? '#12251d' : '#171c23',
-    color: kind === 'error' ? colors.error : kind === 'ok' ? colors.ok : colors.text,
-  }),
-  small: { color: colors.muted, fontSize: 12, lineHeight: 1.55 },
-  onlineBox: {
-    marginTop: 8,
-    background: colors.card,
-    border: `1px solid ${colors.line}`,
-    borderRadius: 14,
-    padding: '14px 18px',
-  },
-  onlineSummary: {
-    cursor: 'pointer',
-    fontSize: 16,
-    fontWeight: 700,
-    color: colors.text,
-  },
-  onlineConsent: {
-    color: colors.warn,
-    fontSize: 13,
-    lineHeight: 1.65,
-    margin: '14px 0',
-    borderLeft: `3px solid ${colors.warn}`,
-    paddingLeft: 12,
-  },
-  onlineField: {
-    display: 'block',
-    marginBottom: 12,
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 1.5,
-  },
-  onlineCheckRow: {
-    display: 'flex',
-    gap: 9,
-    alignItems: 'flex-start',
-    margin: '4px 0 14px',
-    color: colors.text,
-    fontSize: 13,
-    lineHeight: 1.5,
-  },
-  onlineResults: { listStyle: 'none', padding: 0, margin: '10px 0' },
-  onlineResult: {
-    borderTop: `1px solid ${colors.line}`,
-    padding: '10px 0',
-  },
-  onlineLink: {
-    color: colors.accent,
-    fontSize: 13,
-    wordBreak: 'break-all',
-  },
-};
 
 function messageOf(error) {
   if (!error) return 'Something went wrong.';
@@ -271,118 +106,152 @@ function OnlineCheckPanel() {
   }
 
   return (
-    <details style={s.onlineBox}>
-      <summary style={s.onlineSummary}>
-        Online Check (optional, needs internet)
+    <details className="panel mt-8 overflow-hidden">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-[#faf8f1] sm:px-6">
+        <span>
+          <span className="eyebrow block text-[9.5px] text-[#8b8e83]">Optional</span>
+          <span className="mt-1 block text-[15px] font-semibold text-[#22241c]">
+            Online Check (optional, needs internet)
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="chip chip-line">sends one photo to Google</span>
+          <span
+            className="details-plus mono grid h-6 w-6 place-items-center rounded-full border border-[#d7d1c2] text-[14px] leading-none text-[#5f6258]"
+            aria-hidden="true"
+          >
+            +
+          </span>
+        </span>
       </summary>
 
-      <p style={s.onlineConsent}>{ONLINE_CONSENT_TEXT}</p>
+      <div className="border-t border-[#ece8dc] px-5 py-5 sm:px-6">
+        <p className="rounded-lg border-l-2 border-[#c99b2e] bg-[#fdf7e5] px-3.5 py-3 text-[13px] leading-[1.6] text-[#6e4a00]">
+          {ONLINE_CONSENT_TEXT}
+        </p>
 
-      {!configured ? (
-        <div style={s.status('error')} role="alert">
-          Online check is enabled, but the server has no GOOGLE_VISION_API_KEY.
-          Nothing will be sent.
-        </div>
-      ) : null}
+        {!configured ? (
+          <div className="alert alert-error mt-4" role="alert">
+            Online check is enabled, but the server has no GOOGLE_VISION_API_KEY.
+            Nothing will be sent.
+          </div>
+        ) : null}
 
-      <form onSubmit={submit}>
-        <label style={s.onlineCheckRow}>
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(event) => setConsent(event.target.checked)}
-          />
-          <span>I have consent to check this photo.</span>
-        </label>
+        <form onSubmit={submit} className="mt-4 space-y-4">
+          <label className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-[#34372e]">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#15160f]"
+            />
+            <span>I have consent to check this photo.</span>
+          </label>
 
-        <label style={s.onlineField}>
-          Whose photo is this? (name or nickname)
-          <input
-            type="text"
-            value={subjectLabel}
-            onChange={(event) => setSubjectLabel(event.target.value)}
-            maxLength={200}
-            style={{ ...s.input, marginTop: 6 }}
-            placeholder="e.g. Ananya Demo"
-          />
-        </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
+              Whose photo is this? (name or nickname)
+            </span>
+            <input
+              type="text"
+              className="field max-w-[360px]"
+              value={subjectLabel}
+              onChange={(event) => setSubjectLabel(event.target.value)}
+              maxLength={200}
+              placeholder="e.g. Ananya Demo"
+            />
+          </label>
 
-        <label style={s.onlineField}>
-          Photo of one person
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(event) => {
-              const chosen =
-                event.target.files && event.target.files[0]
-                  ? event.target.files[0]
-                  : null;
-              setFile(chosen);
-              setResult(null);
-              setError('');
-            }}
-            style={{ display: 'block', marginTop: 6 }}
-          />
-        </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[12.5px] font-medium text-[#3d4037]">
+              Photo of one person
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const chosen =
+                  event.target.files && event.target.files[0]
+                    ? event.target.files[0]
+                    : null;
+                setFile(chosen);
+                setResult(null);
+                setError('');
+              }}
+              className="block w-full max-w-[360px] text-[12.5px] text-[#5f6258] file:mr-3 file:rounded-lg file:border file:border-[#d7d1c2] file:bg-white file:px-3 file:py-2 file:text-[12.5px] file:font-semibold file:text-[#22241c] hover:file:bg-[#faf8f1]"
+            />
+          </label>
 
-        <button
-          type="submit"
-          style={{ ...s.primary, ...(ready ? null : s.buttonDisabled) }}
-          disabled={!ready}
-        >
-          {busy ? 'Checking…' : 'Check this photo'}
-        </button>
-      </form>
+          <button type="submit" className="btn btn-primary" disabled={!ready}>
+            {busy ? 'Checking…' : 'Check this photo'}
+          </button>
+        </form>
 
-      {error ? (
-        <div style={s.status('error')} role="alert">
-          {error}
-        </div>
-      ) : null}
+        {error ? (
+          <div className="alert alert-error mt-4" role="alert">
+            {error}
+          </div>
+        ) : null}
 
-      {result ? (
-        <div style={{ marginTop: 14 }} aria-live="polite">
-          <p style={{ ...s.small, color: colors.text }}>
-            {results.length === 0
-              ? 'No matching pages were returned.'
-              : `This photo appears on ${results.length} page${
-                  results.length === 1 ? '' : 's'
-                }:`}
-          </p>
+        {result ? (
+          <div className="mt-5" aria-live="polite">
+            <p className="text-[13.5px] font-medium text-[#34372e]">
+              {results.length === 0
+                ? 'No matching pages were returned.'
+                : `This photo appears on ${results.length} page${
+                    results.length === 1 ? '' : 's'
+                  }:`}
+            </p>
 
-          {results.length > 0 ? (
-            <ul style={s.onlineResults}>
-              {results.map((item) => (
-                <li key={item.url} style={s.onlineResult}>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    style={s.onlineLink}
-                  >
-                    {item.url}
-                  </a>
-                  <div style={s.small}>
-                    {item.domain} · {item.platform_guess}
-                    {' · '}
-                    {item.possible_account
-                      ? `possible account ${item.possible_account} (${item.possible_account_label})`
-                      : 'no clear account in the URL'}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+            {results.length > 0 ? (
+              <ul className="mt-3 divide-y divide-[#ece8dc] rounded-lg border border-[#ece8dc] bg-white">
+                {results.map((item) => (
+                  <li key={item.url} className="px-4 py-3">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="mono break-all text-[12px] text-[#12354e] underline decoration-[#b9c9d3] underline-offset-2 hover:decoration-[#12354e]"
+                    >
+                      {item.url}
+                    </a>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6c6f65]">
+                      <span className="chip chip-line">{item.domain}</span>
+                      <span className="chip chip-line">{item.platform_guess}</span>
+                      <span>
+                        {item.possible_account
+                          ? `possible account ${item.possible_account} (${item.possible_account_label})`
+                          : 'no clear account in the URL'}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
-          <p style={s.small}>{result.disclaimer}</p>
-          <p style={s.small}>
-            Checked {new Date(result.checked_at).toLocaleString()}. These are
-            page URLs only; nothing was fetched or verified.
-          </p>
-        </div>
-      ) : null}
+            <p className="mt-3 text-[11.5px] leading-[1.65] text-[#6c6f65]">
+              {result.disclaimer}
+            </p>
+            <p className="mt-1.5 text-[11.5px] leading-[1.65] text-[#8b8e83]">
+              Checked {new Date(result.checked_at).toLocaleString()}. These are page
+              URLs only; nothing was fetched or verified.
+            </p>
+          </div>
+        ) : null}
+      </div>
     </details>
   );
+}
+
+function StatusChip({ index, scanning, scanComplete, loaded, checked }) {
+  if (scanning) {
+    return (
+      <span className="chip chip-ice">{index < checked ? 'checked' : 'queued'}</span>
+    );
+  }
+  if (scanComplete) return <span className="chip chip-teal">checked</span>;
+  if (loaded) return <span className="chip chip-line">loaded</span>;
+  return <span className="chip chip-line text-[#9a9d91]">not loaded</span>;
 }
 
 export default function Watch({ userId, goTo, setCases, refreshCases }) {
@@ -463,165 +332,256 @@ export default function Watch({ userId, goTo, setCases, refreshCases }) {
     }
   }
 
-  function rowStatus(index) {
-    if (scanning) return index < checked ? 'checked' : 'queued';
-    if (scanComplete) return 'checked';
-    if (loaded) return 'loaded';
-    return 'not loaded';
-  }
-
   if (!userId) {
     return (
-      <main style={s.page}>
-        <div style={s.wrap}>
-          <p style={s.kicker}>Parchahi · Step 2 of 4</p>
-          <h1 style={s.h1}>Watch</h1>
-          <p style={s.lede}>
-            A face print is needed before the corpus can be checked. Enroll first —
-            it takes three selfies and a few seconds.
-          </p>
+      <section>
+        <p className="eyebrow">02 · Watch</p>
+        <h2 className="display mt-4 text-[46px] text-[#15160f] sm:text-[62px]">
+          Watch the corpus.
+        </h2>
+        <p className="mt-5 max-w-[560px] text-[18px] leading-[1.62] text-[#4d5148] sm:text-[20px]">
+          A face print is needed before the corpus can be checked. Enroll first — it
+          takes three selfies and a few seconds.
+        </p>
+        <div className="panel mt-8 flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <p className="eyebrow">No face print yet</p>
+            <p className="mt-1 text-[14px] text-[#5a5e54]">
+              Enroll once, then come back here to run the local scan.
+            </p>
+          </div>
           <button
             type="button"
-            style={s.primary}
+            className="btn btn-primary"
             onClick={() => typeof goTo === 'function' && goTo('enroll')}
           >
-            Go to Enroll
+            Go to Enroll →
           </button>
         </div>
-      </main>
+      </section>
     );
   }
 
   return (
-    <main style={s.page}>
-      <div style={s.wrap}>
-        <p style={s.kicker}>Parchahi · Step 2 of 4</p>
-        <h1 style={s.h1}>Watch</h1>
-        <p style={s.lede}>
-          Load the seeded eight-post corpus, check it against the stored face print,
-          then continue to Review. Everything runs on this machine.
-        </p>
+    <section>
+      <p className="eyebrow">02 · Watch</p>
+      <h2 className="display mt-4 text-[46px] text-[#15160f] sm:text-[62px]">
+        Watch the corpus.
+      </h2>
+      <p className="mt-5 max-w-[620px] text-[18px] leading-[1.62] text-[#4d5148] sm:text-[20px]">
+        Load the seeded eight-post corpus, check it against the stored face print,
+        then continue to Review. Everything runs on this machine.
+      </p>
 
-        <section style={s.card}>
-          <div style={s.row}>
-            <button
-              type="button"
-              style={{ ...s.button, ...(loading || scanning ? s.buttonDisabled : null) }}
-              onClick={handleLoad}
-              disabled={loading || scanning}
-            >
-              {loading ? 'Loading…' : 'Load demo corpus'}
-            </button>
-            <button
-              type="button"
-              style={{
-                ...s.primary,
-                ...(!loaded || scanning ? s.buttonDisabled : null),
-              }}
-              onClick={handleScan}
-              disabled={!loaded || scanning}
-            >
-              {scanning ? 'Scanning…' : scanComplete ? 'Run scan again' : 'Run scan'}
-            </button>
-          </div>
-
-          {error ? (
-            <div style={s.status('error')} role="alert">
-              {error}
-            </div>
-          ) : null}
-
-          <div style={s.counter} aria-live="polite">
-            <span style={s.bigNumber}>{checked}</span>
-            <span style={s.bigLabel}>posts checked</span>
-            {scanning ? (
-              <span style={{ ...s.statusText, color: colors.warn }}>
-                <span style={s.pulse} aria-hidden="true" />
-                scanning — the local model checks every post
+      <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
+        <div className="space-y-6">
+          <div className="panel overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece8dc] px-5 py-4 sm:px-6">
+              <div>
+                <p className="eyebrow">Local scan</p>
+                <p className="mt-1 text-[13px] text-[#72756b]">
+                  One request. No photos and no face print leave the machine.
+                </p>
+              </div>
+              <span className={`chip ${scanning ? 'chip-ice' : 'chip-line'}`}>
+                {scanning ? 'scanning' : 'offline'}
               </span>
-            ) : null}
-            {!scanning && !scanComplete && loaded ? (
-              <span style={s.statusText}>{loaded} posts loaded, not scanned yet</span>
-            ) : null}
+            </div>
+
+            <div className="p-5 sm:p-6">
+              <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                <span className="mono text-[54px] leading-[0.85] tracking-tight text-[#15160f]">
+                  {checked}
+                </span>
+                <span className="pb-1 text-[13px] text-[#6c6f65]">
+                  of {loaded || DEMO_FEED.length} posts checked
+                </span>
+                {scanning ? (
+                  <span className="mb-1 inline-flex items-center gap-2 text-[11.5px] text-[#6e4a00]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#c99b2e]" />
+                    the local model checks every post
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={handleLoad}
+                  disabled={loading || scanning}
+                >
+                  {loading ? 'Loading…' : 'Load demo corpus'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleScan}
+                  disabled={!loaded || scanning}
+                >
+                  {scanning ? 'Scanning…' : scanComplete ? 'Run scan again' : 'Run scan'}
+                </button>
+                {!scanning && !scanComplete && loaded ? (
+                  <span className="text-[11.5px] text-[#7d8076]">
+                    {loaded} posts loaded, not scanned yet
+                  </span>
+                ) : null}
+              </div>
+
+              {error ? (
+                <div className="alert alert-error mt-4" role="alert">
+                  {error}
+                </div>
+              ) : null}
+
+              {scanComplete ? (
+                <div className="alert alert-ok mt-4" role="status">
+                  {newCases > 0
+                    ? `Scan complete — ${newCases} case${newCases === 1 ? '' : 's'} found.`
+                    : openCases > 0
+                      ? `Scan complete — no new cases. ${openCases} case${openCases === 1 ? '' : 's'} already open.`
+                      : 'Scan complete — nothing matched the stored face print.'}{' '}
+                  {openCases > 0
+                    ? 'The affected person confirms each case in Review before anything moves.'
+                    : ''}
+                </div>
+              ) : null}
+
+              {scanComplete && openCases > 0 ? (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => typeof goTo === 'function' && goTo('review')}
+                  >
+                    Continue to Review →
+                  </button>
+                </div>
+              ) : null}
+
+              <p className="mt-4 text-[11.5px] leading-relaxed text-[#7d8076]">
+                Detection is one signal only. A match is not a case until you confirm
+                it.
+              </p>
+            </div>
           </div>
 
-          {scanComplete ? (
-            <div style={s.status('ok')}>
-              {newCases > 0
-                ? `Scan complete — ${newCases} case${newCases === 1 ? '' : 's'} found.`
-                : openCases > 0
-                ? `Scan complete — no new cases. ${openCases} case${openCases === 1 ? '' : 's'} already open.`
-                : 'Scan complete — nothing matched the stored face print.'}{' '}
-              {openCases > 0
-                ? 'The affected person confirms each case in Review before anything moves.'
-                : ''}
+          <div className="panel overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece8dc] px-5 py-4 sm:px-6">
+              <div>
+                <p className="eyebrow">Seeded feed</p>
+                <p className="mt-1 text-[13px] text-[#72756b]">
+                  Eight demo posts. This list is a display copy of the local corpus.
+                </p>
+              </div>
+              <span className="chip chip-line">{DEMO_FEED.length} posts</span>
             </div>
-          ) : null}
 
-          {scanComplete && openCases > 0 ? (
-            <div style={{ ...s.row, marginTop: 14 }}>
-              <button
-                type="button"
-                style={s.primary}
-                onClick={() => typeof goTo === 'function' && goTo('review')}
-              >
-                Continue to Review →
-              </button>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] border-collapse text-left text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-[#ece8dc]">
+                    <th className="px-5 py-2.5 font-medium text-[#8b8e83] sm:px-6">Post</th>
+                    <th className="px-3 py-2.5 font-medium text-[#8b8e83]">Platform</th>
+                    <th className="px-3 py-2.5 font-medium text-[#8b8e83]">URL</th>
+                    <th className="px-3 py-2.5 font-medium text-[#8b8e83]">Flags</th>
+                    <th className="px-5 py-2.5 text-right font-medium text-[#8b8e83] sm:px-6">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f0ece1]">
+                  {DEMO_FEED.map((post, index) => (
+                    <tr key={post.id} className="transition hover:bg-[#faf8f1]">
+                      <td className="whitespace-nowrap px-5 py-2.5 text-[#3d4037] sm:px-6">
+                        {post.id}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-[#5f6258]">
+                        {post.platform}
+                      </td>
+                      <td className="max-w-[240px] truncate px-3 py-2.5">
+                        <a
+                          href={post.postUrl}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="mono text-[10.5px] text-[#7d8076] hover:text-[#15160f] hover:underline"
+                          title={post.postUrl}
+                        >
+                          {post.postUrl}
+                        </a>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap gap-1">
+                          <span className={`chip ${post.intimate ? 'chip-amber' : 'chip-line'}`}>
+                            {post.intimate ? 'intimate' : 'not intimate'}
+                          </span>
+                          <span className={`chip ${post.label ? 'chip-amber' : 'chip-line'}`}>
+                            {post.label ? 'label present' : 'no label'}
+                          </span>
+                          <span className={`chip ${post.live ? 'chip-line' : 'chip-amber'}`}>
+                            {post.live ? 'live' : 'down'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-2.5 text-right sm:px-6">
+                        <StatusChip
+                          index={index}
+                          scanning={scanning}
+                          scanComplete={scanComplete}
+                          loaded={loaded}
+                          checked={checked}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : null}
+          </div>
+        </div>
 
-          <p style={s.small}>
-            Detection is one signal only. A match is not a case until you confirm it.
+        <aside className="space-y-5">
+          <div className="panel-soft p-5">
+            <p className="eyebrow">How watch works</p>
+            <ol className="mt-4 space-y-4">
+              <li className="flex gap-3">
+                <span className="mono pt-0.5 text-[10px] text-[#8b8e83]">01</span>
+                <p className="text-[12.5px] leading-[1.6] text-[#4d5148]">
+                  Load the eight-post demo corpus from the local server.
+                </p>
+              </li>
+              <li className="flex gap-3">
+                <span className="mono pt-0.5 text-[10px] text-[#8b8e83]">02</span>
+                <p className="text-[12.5px] leading-[1.6] text-[#4d5148]">
+                  Run one scan. The face model compares every post with the stored
+                  print on this machine.
+                </p>
+              </li>
+              <li className="flex gap-3">
+                <span className="mono pt-0.5 text-[10px] text-[#8b8e83]">03</span>
+                <p className="text-[12.5px] leading-[1.6] text-[#4d5148]">
+                  A match becomes a case only after you confirm it in Review.
+                </p>
+              </li>
+            </ol>
+          </div>
+
+          <div className="rounded-xl border-l-2 border-[#8fb6d6] bg-[#f4f9ff] px-4 py-3.5">
+            <p className="eyebrow text-[#516c82]">Privacy</p>
+            <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#3f5260]">
+              Nothing leaves this machine during the scan: no photos, no face print,
+              no name.
+            </p>
+          </div>
+
+          <p className="px-1 text-[11.5px] leading-relaxed text-[#7d8076]">
+            The feed URLs are placeholders. The server is the source of truth for
+            what the scan actually saw.
           </p>
-        </section>
-
-        <section style={s.card}>
-          <h2 style={{ fontSize: 18, margin: '0 0 4px' }}>Seeded feed</h2>
-          <p style={{ ...s.small, marginTop: 0 }}>
-            Eight demo posts. The list is a display copy of the local corpus.
-          </p>
-          <table style={s.table}>
-            <thead>
-              <tr>
-                <th style={s.th}>Post</th>
-                <th style={s.th}>Platform</th>
-                <th style={s.th}>URL</th>
-                <th style={s.th}>Flags</th>
-                <th style={s.th}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DEMO_FEED.map((post, index) => (
-                <tr key={post.id}>
-                  <td style={s.td}>{post.id}</td>
-                  <td style={s.td}>{post.platform}</td>
-                  <td style={{ ...s.td, ...s.url }}>{post.postUrl}</td>
-                  <td style={s.td}>
-                    {post.intimate ? (
-                      <span style={{ ...s.flag, ...s.flagOn }}>intimate</span>
-                    ) : (
-                      <span style={s.flag}>not intimate</span>
-                    )}
-                    <span style={post.label ? { ...s.flag, ...s.flagOn } : s.flag}>
-                      {post.label ? 'label present' : 'no label'}
-                    </span>
-                    <span style={post.live ? s.flag : { ...s.flag, ...s.flagOn }}>
-                      {post.live ? 'live' : 'down'}
-                    </span>
-                  </td>
-                  <td style={{ ...s.td, ...s.statusText }}>{rowStatus(index)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <p style={s.small}>
-          Nothing leaves this machine during the scan: no photos, no face print, no name.
-        </p>
-
-        <OnlineCheckPanel />
+        </aside>
       </div>
-    </main>
+
+      <OnlineCheckPanel />
+    </section>
   );
 }

@@ -28,6 +28,18 @@ settings, and no other navigation. An optional collapsed **Online Check**
 panel can appear at the bottom of Watch, but only when the server enables it;
 it is not a fifth screen.
 
+## Interface
+
+The four screens sit on one printed sheet: a warm paper background, a single
+hairline card, and a four-dot progress rule across the top. Headlines use
+Bodoni Moda, body copy uses Outfit, and technical labels use the system
+monospace. The palette stays quiet — ink, paper, and one ice-blue highlight —
+so the server-blurred photo and the amber/red case states carry the attention.
+
+Both fonts are bundled in `web/src/assets/fonts/` under the SIL Open Font
+License, so the build and the demo never fetch a font or icon CDN. The layout
+is responsive: two columns on a wide screen, one column on a laptop or phone.
+
 ## 90-second demo script
 
 Times assume the two ONNX models were warmed up by `python serve.py`. The
@@ -322,6 +334,8 @@ mock the provider and never call Google.
 | [React](https://react.dev/) | screens | MIT |
 | [Vite](https://vite.dev/) | frontend build | MIT |
 | [Tailwind CSS](https://tailwindcss.com/) | shell styling | MIT |
+| [Bodoni Moda](https://fonts.google.com/specimen/Bodoni+Moda) | display type | SIL OFL 1.1 |
+| [Outfit](https://fonts.google.com/specimen/Outfit) | body type | SIL OFL 1.1 |
 
 Models and data:
 
@@ -352,6 +366,7 @@ tests/test_legal.py test_api.py test_enroll.py test_match.py
       test_cluster.py test_e2e.py test_online.py
 web/
   src/App.jsx api.js index.css main.jsx
+  src/assets/fonts/         # bundled Bodoni Moda + Outfit, SIL OFL
   src/screens/Enroll.jsx Watch.jsx Review.jsx Enforce.jsx
   dist/                      # committed build; no Node needed on stage
 data/netra.db                # created at runtime; not committed

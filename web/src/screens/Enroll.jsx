@@ -1,11 +1,11 @@
 /**
- * Enroll screen (A-owned, Part 3A).
+ * Enroll screen.
  *
  * Selfies are read into memory as base64 only long enough to send one request,
  * then dropped. Nothing is written to localStorage, sessionStorage, or the
  * DOM: after enrollment the screen shows a face print, not photos.
  *
- * API contract (B-owned web/src/api.js):
+ * API contract (web/src/api.js):
  *   enroll(name, selfiesBase64[]) -> {user_id, photos_stored, embedding_dim}
  *   enrollDemo(name)              -> {user_id, photos_stored, embedding_dim}
  *   deleteFacePrint(userId)       -> {deleted}
@@ -18,121 +18,14 @@ const MIN_SELFIES = 3;
 const MAX_SELFIES = 5;
 const DEMO_NAME = 'Ananya Demo';
 
-const colors = {
-  bg: '#020617',
-  card: 'rgba(15, 23, 42, 0.6)',
-  line: '#1e293b',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  accent: '#2dd4bf',
-  ok: '#6ee7b7',
-  warn: '#fcd34d',
-  error: '#fda4af',
-};
-
-const s = {
-  page: {
-    background: 'transparent',
-    color: colors.text,
-    padding: '0 0 48px',
-  },
-  wrap: { maxWidth: 760, margin: '0 auto' },
-  kicker: {
-    color: colors.accent,
-    fontSize: 12,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-    margin: '0 0 10px',
-  },
-  h1: { fontSize: 32, lineHeight: 1.2, margin: '0 0 12px' },
-  lede: { color: colors.muted, fontSize: 16, lineHeight: 1.6, margin: '0 0 28px' },
-  card: {
-    background: colors.card,
-    border: `1px solid ${colors.line}`,
-    borderRadius: 14,
-    padding: 22,
-    marginBottom: 18,
-  },
-  label: { display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 },
-  input: {
-    width: '100%',
-    boxSizing: 'border-box',
-    background: '#020617',
-    color: colors.text,
-    border: `1px solid ${colors.line}`,
-    borderRadius: 8,
-    padding: '11px 12px',
-    fontSize: 15,
-    outline: 'none',
-  },
-  row: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
-  button: {
-    appearance: 'none',
-    border: `1px solid ${colors.line}`,
-    background: 'rgba(30, 41, 59, 0.6)',
-    color: colors.text,
-    borderRadius: 8,
-    padding: '11px 16px',
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  primary: {
-    appearance: 'none',
-    border: '1px solid #0d9488',
-    background: '#14b8a6',
-    color: '#04231f',
-    borderRadius: 8,
-    padding: '11px 18px',
-    fontSize: 14,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  buttonDisabled: { opacity: 0.45, cursor: 'not-allowed' },
-  filePicker: {
-    display: 'inline-block',
-    border: `1px dashed ${colors.line}`,
-    borderRadius: 8,
-    padding: '11px 16px',
-    fontSize: 14,
-    fontWeight: 600,
-    color: colors.accent,
-    cursor: 'pointer',
-  },
-  hint: { color: colors.muted, fontSize: 13, lineHeight: 1.55, margin: '10px 0 0' },
-  progressTrack: {
-    height: 8,
-    background: '#020617',
-    border: `1px solid ${colors.line}`,
-    borderRadius: 999,
-    overflow: 'hidden',
-    marginTop: 14,
-  },
-  progressFill: { height: '100%', background: colors.accent, transition: 'width 200ms ease' },
-  progressText: { color: colors.muted, fontSize: 13, marginTop: 8 },
-  status: (kind) => ({
-    marginTop: 16,
-    borderRadius: 10,
-    padding: '12px 14px',
-    fontSize: 14,
-    lineHeight: 1.5,
-    border: `1px solid ${
-      kind === 'error' ? '#5b2b2b' : kind === 'ok' ? '#24503f' : colors.line
-    }`,
-    background: kind === 'error' ? '#2a1717' : kind === 'ok' ? '#12251d' : '#171c23',
-    color: kind === 'error' ? colors.error : kind === 'ok' ? colors.ok : colors.text,
-  }),
-  okTitle: { fontSize: 17, fontWeight: 700, marginBottom: 6 },
-  list: { margin: '12px 0 0', padding: 0, listStyle: 'none' },
-  listItem: {
-    color: colors.muted,
-    fontSize: 13,
-    padding: '4px 0',
-    borderBottom: `1px solid ${colors.line}`,
-  },
-  small: { color: colors.muted, fontSize: 12, lineHeight: 1.55 },
-  footer: { marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' },
-};
+// Deterministic bar heights stand in for the 512-number print. No data here.
+const PRINT_BARS = [
+  38, 64, 22, 74, 48, 88, 30, 58, 92, 44, 68, 26, 80, 54, 34, 72, 46, 96, 28,
+  62, 40, 84, 52, 24, 76, 36, 90, 42, 66, 32, 78, 50, 20, 70, 56, 86, 30, 60,
+  94, 38, 74, 48, 82, 26, 68, 44, 88, 34, 58, 72, 24, 80, 40, 92, 52, 64, 28,
+  76, 46, 84, 36, 70, 54, 22, 86, 42, 78, 32, 66, 50, 90, 28, 74, 44, 82, 38,
+  60, 94, 34, 68, 48, 80, 26, 72, 56, 88, 40, 64, 30, 84, 52, 76, 36, 70, 46,
+];
 
 function messageOf(error) {
   if (!error) return 'Something went wrong.';
@@ -150,6 +43,45 @@ function readAsBase64(file) {
     reader.onerror = () => reject(reader.error || new Error(`Could not read ${file.name}`));
     reader.readAsDataURL(file);
   });
+}
+
+function UploadIcon() {
+  return (
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 16V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 12h16" />
+      <path d="m14 6 6 6-6 6" />
+    </svg>
+  );
 }
 
 export default function Enroll({ userId, setUserId, goTo }) {
@@ -262,152 +194,282 @@ export default function Enroll({ userId, setUserId, goTo }) {
     }
   }
 
+  const statusClass =
+    status?.kind === 'error'
+      ? 'alert alert-error'
+      : status?.kind === 'ok'
+        ? 'alert alert-ok'
+        : 'alert';
+
   return (
-    <main style={s.page}>
-      <div style={s.wrap}>
-        <p style={s.kicker}>Parchahi · Step 1 of 4</p>
-        <h1 style={s.h1}>Enroll your face print</h1>
-        <p style={s.lede}>
-          Add three to five clear selfies of one person. The face model runs on this
-          machine and keeps a 512-number face print. The photos themselves are never
-          stored.
-        </p>
+    <section>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-14">
+        <div>
+          <p className="eyebrow">01 · Enroll</p>
+          <h2 className="display mt-4 text-[46px] text-[#15160f] sm:text-[62px]">
+            Enroll once.
+          </h2>
+          <p className="mt-5 max-w-[560px] text-[18px] leading-[1.62] text-[#4d5148] sm:text-[20px]">
+            Three to five selfies become a 512-number face print. The model runs on
+            this machine, and the photos are deleted as soon as the print exists.
+          </p>
 
-        <section style={s.card}>
-          <label style={s.label} htmlFor="enroll-name">
-            Name for this demo
-          </label>
-          <input
-            id="enroll-name"
-            style={s.input}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            autoComplete="off"
-            maxLength={200}
-            disabled={busy}
-          />
+          <div className="panel mt-9 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece8dc] px-5 py-4 sm:px-6">
+              <div>
+                <p className="eyebrow">About you</p>
+                <p className="mt-1 text-[13px] text-[#72756b]">
+                  One person only. This is a local demo.
+                </p>
+              </div>
+              <span className="chip chip-line">1 person</span>
+            </div>
 
-          <div style={{ marginTop: 18 }}>
-            <label style={{ ...s.filePicker, ...(busy ? s.buttonDisabled : null) }}>
-              Choose 3–5 selfies
-              <input
-                ref={inputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleFiles}
-                disabled={busy}
-                style={{ display: 'none' }}
-              />
-            </label>
-            <p style={s.hint}>
-              {result && count === 0
-                ? 'Face print created. Choose files only if you want to replace it.'
-                : count === 0
-                ? 'No selfies selected. Pick 3 to 5 photos of one face.'
-                : `${count} selfie${count === 1 ? '' : 's'} selected` +
-                  (countValid ? ' — ready.' : ` — pick ${MIN_SELFIES} to ${MAX_SELFIES}.`)}
-            </p>
+            <div className="space-y-6 p-5 sm:p-6">
+              <div>
+                <label
+                  className="mb-2 block text-[13px] font-semibold text-[#2d2f27]"
+                  htmlFor="enroll-name"
+                >
+                  Name for this demo
+                </label>
+                <input
+                  id="enroll-name"
+                  className="field"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  autoComplete="off"
+                  maxLength={200}
+                  disabled={busy}
+                  placeholder="e.g. Ananya Demo"
+                />
+              </div>
 
-            {count > 0 ? (
-              <ul style={s.list}>
-                {files.map((file) => (
-                  <li key={file.name + file.size} style={s.listItem}>
-                    {file.name} · {Math.max(1, Math.round(file.size / 1024))} KB
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[#2d2f27]">
+                    Selfies
+                  </span>
+                  <span className="eyebrow text-[9.5px]">3–5 photos</span>
+                </div>
+
+                <label
+                  className={`group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#cfc8b7] bg-[#faf8f1] px-5 py-8 text-center transition hover:border-[#9d9787] hover:bg-[#f7f4ea] ${
+                    busy ? 'pointer-events-none opacity-50' : ''
+                  }`}
+                >
+                  <span className="grid h-12 w-12 place-items-center rounded-full border border-[#e1dccd] bg-white text-[#4d5148]">
+                    <UploadIcon />
+                  </span>
+                  <span className="text-[14px] font-semibold text-[#22241c]">
+                    Choose 3–5 selfies
+                  </span>
+                  <span className="text-[12px] text-[#7d8076]">
+                    Clear, front-facing, one face. Nothing is uploaded anywhere.
+                  </span>
+                  <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFiles}
+                    disabled={busy}
+                    className="sr-only"
+                  />
+                </label>
+
+                <p className="mt-3 text-[12px] leading-relaxed text-[#797c71]">
+                  {result && count === 0
+                    ? 'Face print created. Choose files only if you want to replace it.'
+                    : count === 0
+                      ? 'No selfies selected. Pick 3 to 5 photos of one face.'
+                      : `${count} selfie${count === 1 ? '' : 's'} selected` +
+                        (countValid ? ' — ready.' : ` — pick ${MIN_SELFIES} to ${MAX_SELFIES}.`)}
+                </p>
+
+                {count > 0 ? (
+                  <ul className="mt-3 divide-y divide-[#ece8dc] rounded-lg border border-[#ece8dc] bg-white">
+                    {files.map((file) => (
+                      <li
+                        key={file.name + file.size}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12.5px]"
+                      >
+                        <span className="truncate text-[#3d4037]">{file.name}</span>
+                        <span className="mono shrink-0 text-[10.5px] text-[#8b8e83]">
+                          {Math.max(1, Math.round(file.size / 1024))} KB
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+
+              {progress > 0 || progressLabel ? (
+                <div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[#ece8dc]">
+                    <div
+                      className="h-full rounded-full bg-[#15160f] transition-[width] duration-200"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div
+                    className="mt-2 flex items-center justify-between gap-3 text-[11.5px] text-[#6c6f65]"
+                    aria-live="polite"
+                  >
+                    <span>{progressLabel || 'Working…'}</span>
+                    <span className="mono text-[10.5px]">{progress}%</span>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleEnroll}
+                  disabled={!canSubmit}
+                >
+                  {busy
+                    ? 'Working…'
+                    : `Create face print from ${count || MIN_SELFIES} selfies`}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={handleDemo}
+                  disabled={busy}
+                >
+                  Use demo selfies
+                </button>
+              </div>
+
+              {status ? (
+                <div
+                  className={statusClass}
+                  role={status.kind === 'error' ? 'alert' : 'status'}
+                >
+                  {status.text}
+                </div>
+              ) : null}
+            </div>
           </div>
 
-          {progress > 0 || progressLabel ? (
-            <div>
-              <div style={s.progressTrack} aria-hidden="true">
-                <div style={{ ...s.progressFill, width: `${progress}%` }} />
-              </div>
-              <div style={s.progressText} aria-live="polite">
-                {progressLabel || 'Working…'} {progress > 0 ? `(${progress}%)` : ''}
+          {result ? (
+            <div className="mt-6 rounded-xl border border-[#bcd9f4] bg-[#f4f9ff] p-5 sm:p-6">
+              <p className="eyebrow text-[#516c82]">Enrollment complete</p>
+              <h3 className="serif mt-2 text-[26px] leading-tight text-[#101b22]">
+                Originals deleted — 0 photos stored
+              </h3>
+              <p className="mt-2 max-w-[560px] text-[14px] leading-relaxed text-[#3f5260]">
+                Face print for <strong>{name.trim() || DEMO_NAME}</strong>: one{' '}
+                {result.embedding_dim || 512}-number embedding. Photos stored:{' '}
+                {result.photos_stored === 0 ? '0' : result.photos_stored}.
+              </p>
+              <p className="mt-2 max-w-[560px] text-[12px] leading-relaxed text-[#61707a]">
+                The selfies existed in memory for one request only. No selfie was
+                written to browser storage; the server keeps no image file.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={handleDelete}
+                  disabled={busy}
+                >
+                  Delete my face print
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => typeof goTo === 'function' && goTo('watch')}
+                >
+                  Continue to Watch →
+                </button>
               </div>
             </div>
-          ) : null}
-
-          <div style={{ ...s.row, marginTop: 18 }}>
-            <button
-              type="button"
-              style={{ ...s.primary, ...(canSubmit ? null : s.buttonDisabled) }}
-              onClick={handleEnroll}
-              disabled={!canSubmit}
-            >
-              {busy ? 'Working…' : `Create face print from ${count || MIN_SELFIES} selfies`}
-            </button>
-            <button
-              type="button"
-              style={{ ...s.button, ...(busy ? s.buttonDisabled : null) }}
-              onClick={handleDemo}
-              disabled={busy}
-            >
-              Use demo selfies
-            </button>
-          </div>
-
-          {status ? (
-            <div style={s.status(status.kind)} role={status.kind === 'error' ? 'alert' : 'status'}>
-              {status.text}
-            </div>
-          ) : null}
-        </section>
-
-        {result ? (
-          <section style={{ ...s.card, borderColor: '#24503f' }}>
-            <div style={s.okTitle}>Originals deleted — 0 photos stored</div>
-            <p style={{ ...s.lede, margin: '0 0 10px' }}>
-              Face print for <strong>{name.trim() || DEMO_NAME}</strong>: one{' '}
-              {result.embedding_dim || 512}-number embedding. Photos stored:{' '}
-              {result.photos_stored === 0 ? '0' : result.photos_stored}.
-            </p>
-            <p style={s.small}>
-              The selfies existed in memory for one request only. No selfie was written
-              to browser storage; the server keeps no image file.
-            </p>
-            <div style={s.row}>
+          ) : activeUserId ? (
+            <div className="panel mt-6 flex flex-wrap items-center justify-between gap-3 p-5">
+              <div>
+                <p className="eyebrow">Face print on file</p>
+                <p className="mt-1 text-[14px] text-[#4d5148]">
+                  A face print is already stored for this session.
+                </p>
+              </div>
               <button
                 type="button"
-                style={{ ...s.button, ...(busy ? s.buttonDisabled : null) }}
+                className="btn btn-ghost"
                 onClick={handleDelete}
                 disabled={busy}
               >
                 Delete my face print
               </button>
-              <button
-                type="button"
-                style={s.primary}
-                onClick={() => typeof goTo === 'function' && goTo('watch')}
-              >
-                Continue to Watch →
-              </button>
             </div>
-          </section>
-        ) : activeUserId ? (
-          <section style={s.card}>
-            <p style={{ ...s.lede, margin: '0 0 12px' }}>
-              A face print is already stored for this session.
-            </p>
-            <button
-              type="button"
-              style={{ ...s.button, ...(busy ? s.buttonDisabled : null) }}
-              onClick={handleDelete}
-              disabled={busy}
-            >
-              Delete my face print
-            </button>
-          </section>
-        ) : null}
+          ) : null}
+        </div>
 
-        <p style={s.small}>
-          Photos and face prints are never sent to an LLM. This is a local prototype:
-          nothing is filed automatically.
-        </p>
+        <aside className="space-y-5">
+          <div className="panel-soft p-5">
+            <p className="eyebrow">From photos to a print</p>
+
+            <div className="mt-5 flex items-center gap-3">
+              <div className="relative h-[74px] w-[62px] shrink-0">
+                <span className="absolute left-0 top-2 h-[64px] w-[46px] rotate-[-6deg] rounded-md border border-[#d8d2c3] bg-white" />
+                <span className="absolute left-1 top-1 h-[64px] w-[46px] rotate-[-2deg] rounded-md border border-[#d8d2c3] bg-[#fbfaf4]" />
+                <span className="absolute left-2 top-0 grid h-[64px] w-[46px] place-items-center rounded-md border border-[#cfc8b7] bg-white">
+                  <span className="mono text-[10px] text-[#7d8076]">3–5</span>
+                </span>
+              </div>
+
+              <span className="text-[#9a9d91]" aria-hidden="true">
+                <ArrowIcon />
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <div className="barcode" aria-hidden="true">
+                  {PRINT_BARS.map((height, index) => (
+                    <span key={index} style={{ height: `${height}%` }} />
+                  ))}
+                </div>
+                <p className="mono mt-1.5 text-[9.5px] uppercase tracking-[0.12em] text-[#7d8076]">
+                  512 numbers
+                </p>
+              </div>
+            </div>
+
+            <div className="hairline mt-5 space-y-2.5 pt-4 text-[12.5px]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#5f6258]">Photos kept</span>
+                <span className="chip chip-ice">0</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#5f6258]">Face print</span>
+                <span className="chip chip-line">on this machine</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#5f6258]">Sent to an LLM</span>
+                <span className="chip chip-line">never</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel p-5">
+            <p className="eyebrow">Why three to five</p>
+            <p className="mt-2 text-[13px] leading-[1.65] text-[#5a5e54]">
+              More angles make the print steadier. Five is the cap so enrollment
+              stays quick and the comparison stays honest.
+            </p>
+            <p className="mt-3 text-[12px] leading-[1.65] text-[#7d8076]">
+              Detection is one signal, not proof. A match becomes a case only after
+              you confirm it in Review.
+            </p>
+          </div>
+
+          <p className="px-1 text-[11.5px] leading-relaxed text-[#7d8076]">
+            Photos and face prints are never sent to an LLM. This is a local
+            prototype: nothing is filed automatically.
+          </p>
+        </aside>
       </div>
-    </main>
+    </section>
   );
 }

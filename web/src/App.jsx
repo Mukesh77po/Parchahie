@@ -6,10 +6,10 @@ import Review from "./screens/Review";
 import Enforce from "./screens/Enforce";
 
 const STEPS = [
-  { id: "enroll", label: "Enroll" },
-  { id: "watch", label: "Watch" },
-  { id: "review", label: "Review" },
-  { id: "enforce", label: "Enforce" },
+  { id: "enroll", label: "Enroll", note: "InsightFace" },
+  { id: "watch", label: "Watch", note: "ArcFace" },
+  { id: "review", label: "Review", note: "You decide" },
+  { id: "enforce", label: "Enforce", note: "IT Rules · 1930" },
 ];
 
 const SCREENS = {
@@ -30,6 +30,66 @@ function readStoredUserId() {
   } catch {
     return null;
   }
+}
+
+function StepTimeline({ currentStep, goTo }) {
+  const lastIndex = STEPS.length - 1;
+  const span = 100 / STEPS.length;
+  const lineLeft = span / 2;
+  const lineWidth = 100 - span;
+  const travelled = lastIndex === 0 ? 0 : (currentStep / lastIndex) * lineWidth;
+
+  return (
+    <nav
+      aria-label="Progress"
+      className="overflow-x-auto border-b border-[#ece8dc] px-6 py-6 sm:px-10 lg:px-12"
+    >
+      <ol className="relative flex min-w-[560px] items-start">
+        <span
+          aria-hidden="true"
+          className="absolute top-[7px] h-px bg-[#dbd6c7]"
+          style={{ left: `${lineLeft}%`, width: `${lineWidth}%` }}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute top-[7px] h-px bg-[#15160f] transition-[width] duration-300"
+          style={{ left: `${lineLeft}%`, width: `${travelled}%` }}
+        />
+        {STEPS.map((step, index) => {
+          const active = index === currentStep;
+          const done = index < currentStep;
+          return (
+            <li key={step.id} className="relative z-10 flex-1">
+              <button
+                type="button"
+                className="step-button group flex w-full flex-col items-center gap-2.5 text-center"
+                onClick={() => goTo(step.id)}
+                aria-current={active ? "step" : undefined}
+              >
+                <span
+                  aria-hidden="true"
+                  className="step-dot"
+                  data-state={active ? "active" : done ? "done" : "next"}
+                />
+                <span
+                  className={`step-label text-[13px] leading-none ${
+                    active
+                      ? "text-[#15160f]"
+                      : done
+                        ? "text-[#2f312a]"
+                        : "text-[#6e7168]"
+                  }`}
+                >
+                  {step.label}
+                </span>
+                <span className="eyebrow text-[9px] text-[#8b8e83]">{step.note}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
 }
 
 export default function App() {
@@ -80,83 +140,55 @@ export default function App() {
   const currentStep = STEPS.findIndex((step) => step.id === screen);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
-      <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/85 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-teal-500 font-black text-slate-950">
-              P
-            </div>
-            <div>
-              <h1 className="text-base font-semibold tracking-tight">Parchahi</h1>
-              <p className="text-xs text-slate-400">The enforcement clock</p>
-            </div>
-            <span
-              className="ml-1 rounded-full border border-amber-400/60 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-300"
-              title="Nothing is filed automatically. There is no real submission path."
-            >
-              DRY RUN
-            </span>
-          </div>
+    <div className="flex min-h-screen flex-col">
+      <header className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-4 px-5 py-5 sm:px-8">
+        <button
+          type="button"
+          onClick={() => goTo("enroll")}
+          className="flex items-baseline gap-3 text-left"
+          aria-label="Parchahi home"
+        >
+          <span className="serif text-[24px] leading-none">Parchahi</span>
+          <span className="hidden text-[11px] text-[#7d8076] sm:inline">
+            deepfake protection
+          </span>
+        </button>
 
-          <nav aria-label="Progress" className="flex flex-wrap items-center gap-1.5">
-            {STEPS.map((step, index) => {
-              const active = index === currentStep;
-              const done = index < currentStep;
-              return (
-                <button
-                  key={step.id}
-                  type="button"
-                  onClick={() => goTo(step.id)}
-                  aria-current={active ? "step" : undefined}
-                  className={[
-                    "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition hover:bg-slate-800",
-                    active
-                      ? "bg-teal-400/15 text-teal-200 ring-1 ring-teal-400/40"
-                      : done
-                        ? "text-slate-300"
-                        : "text-slate-500",
-                  ].join(" ")}
-                >
-                  <span
-                    className={[
-                      "grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold",
-                      active
-                        ? "bg-teal-400 text-slate-950"
-                        : done
-                          ? "bg-slate-600 text-slate-100"
-                          : "bg-slate-800 text-slate-400",
-                    ].join(" ")}
-                  >
-                    {index + 1}
-                  </span>
-                  {step.label}
-                  {index < STEPS.length - 1 ? (
-                    <span aria-hidden="true" className="pl-1 text-slate-700">
-                      →
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
+        <div className="flex items-center gap-2.5">
+          <span className="eyebrow hidden text-[9.5px] text-[#73766c] md:inline">
+            Helpline 1930 · IT Rules 2021
+          </span>
+          <span
+            className="chip chip-ice"
+            title="Nothing is filed automatically. There is no real submission path."
+          >
+            DRY RUN
+          </span>
+          <span className="chip chip-line hidden sm:inline-flex">LOCAL DEMO</span>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <Screen
-          userId={userId}
-          setUserId={setUserId}
-          goTo={goTo}
-          cases={cases}
-          setCases={setCases}
-          refreshCases={refreshCases}
-        />
-      </main>
+      <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-10 sm:px-6">
+        <main className="sheet overflow-hidden">
+          <StepTimeline currentStep={currentStep} goTo={goTo} />
 
-      <footer className="border-t border-slate-900 px-4 py-4 text-center text-xs text-slate-500">
-        Generated drafts — not legal advice. Nothing is filed automatically.
-      </footer>
+          <div className="px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+            <Screen
+              userId={userId}
+              setUserId={setUserId}
+              goTo={goTo}
+              cases={cases}
+              setCases={setCases}
+              refreshCases={refreshCases}
+            />
+          </div>
+        </main>
+
+        <footer className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-2 px-3 pb-2 pt-5 text-[11px] text-[#7d8076]">
+          <span>Parchahi · a local prototype</span>
+          <span>Generated drafts — not legal advice. Nothing is filed automatically.</span>
+        </footer>
+      </div>
     </div>
   );
 }
