@@ -326,71 +326,84 @@ def _blocks(
     )
 
     blocks.append(("h", "3. Grounds"))
+    ground = 0
+
+    ground += 1
     blocks.append(
         (
             "p",
-            "3.1 Privacy. Article 21 of the Constitution protects privacy as "
-            "a fundamental right (K. S. Puttaswamy v. Union of India, 2017). "
-            "Section 66E of the Information Technology Act, 2000 punishes "
-            "capturing, publishing or transmitting the image of a private "
-            "area without consent. Publishing the material intrudes on the "
-            "privacy of the individual depicted.",
+            f"3.{ground} Privacy. Article 21 of the Constitution protects "
+            "privacy as a fundamental right (K. S. Puttaswamy v. Union of "
+            "India, 2017). Section 66E of the Information Technology Act, "
+            "2000 punishes capturing, publishing or transmitting the image of "
+            "a private area without consent. Publishing the material intrudes "
+            "on the privacy of the individual depicted.",
         )
     )
     if intimate or nsfw_high:
+        ground += 1
         blocks.append(
             (
                 "p",
-                "3.2 Obscenity. Sections 67 and 67A of the Information "
-                "Technology Act, 2000 prohibit publishing or transmitting "
-                "obscene and sexually explicit material in electronic form.",
+                f"3.{ground} Obscenity. Sections 67 and 67A of the "
+                "Information Technology Act, 2000 prohibit publishing or "
+                "transmitting obscene and sexually explicit material in "
+                "electronic form.",
             )
         )
     if fake_high or not intimate:
+        ground += 1
         blocks.append(
             (
                 "p",
-                "3.3 Impersonation. Sections 66C and 66D of the Information "
-                "Technology Act, 2000 address identity theft and cheating by "
-                "personation. Rule 3(1)(b)(vii) of the 2021 Rules requires "
-                "an intermediary to make reasonable efforts to ensure that "
-                "users do not host content that impersonates another person.",
+                f"3.{ground} Impersonation. Sections 66C and 66D of the "
+                "Information Technology Act, 2000 address identity theft and "
+                "cheating by personation. Rule 3(1)(b)(vii) of the 2021 Rules "
+                "requires an intermediary to make reasonable efforts to "
+                "ensure that users do not host content that impersonates "
+                "another person.",
             )
         )
+
+    ground += 1
     blocks.append(
         (
             "p",
-            "3.4 Due diligence. Rule 3(1)(b)(ii) of the 2021 Rules covers "
-            "content that is grossly harmful, obscene or invasive of another "
-            "person's privacy. Rule 3(1)(b)(v) covers deceptive or misleading "
-            "information, which is how a synthetic likeness is presented when "
-            "it is published without a label.",
+            f"3.{ground} Due diligence. Rule 3(1)(b)(ii) of the 2021 Rules "
+            "covers content that is grossly harmful, obscene or invasive of "
+            "another person's privacy. Rule 3(1)(b)(v) covers deceptive or "
+            "misleading information, which is how a synthetic likeness is "
+            "presented when it is published without a label.",
         )
     )
+    ground += 1
     blocks.append(
         (
             "p",
-            "3.5 Safe harbour. Section 79(3) of the Information Technology "
-            "Act, 2000, read with Rule 3(1)(b) of the 2021 Rules, conditions "
-            "the intermediary's safe harbour on due diligence and on prompt "
-            "removal of unlawful material once it has actual knowledge.",
+            f"3.{ground} Safe harbour. Section 79(3) of the Information "
+            "Technology Act, 2000, read with Rule 3(1)(b) of the 2021 Rules, "
+            "conditions the intermediary's safe harbour on due diligence and "
+            "on prompt removal of unlawful material once it has actual "
+            "knowledge.",
         )
     )
+    ground += 1
     if rules.labelling_ground(case):
         blocks.append(
             (
                 "p",
-                "3.6 Labelling. No synthetic-media label was present on the "
-                "reported post. The labelling ground is recorded for review.",
+                f"3.{ground} Labelling. No synthetic-media label was present "
+                "on the reported post. The labelling ground is recorded for "
+                "review.",
             )
         )
     else:
         blocks.append(
             (
                 "p",
-                "3.6 Labelling. A synthetic-media label was reported as "
-                "present. Whether that label is compliant remains subject to "
-                "verification.",
+                f"3.{ground} Labelling. A synthetic-media label was reported "
+                "as present. Whether that label is compliant remains subject "
+                "to verification.",
             )
         )
 
