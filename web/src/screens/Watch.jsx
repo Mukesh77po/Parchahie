@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { listCases, loadDemo, scan } from '../api';
+import { listCases, loadDemo, onlineCheck, onlineStatus, scan } from '../api';
 
 // Mirrors app/demo/corpus.json. Eight posts, one story.
 const DEMO_FEED = [
@@ -142,11 +142,247 @@ const s = {
     color: kind === 'error' ? colors.error : kind === 'ok' ? colors.ok : colors.text,
   }),
   small: { color: colors.muted, fontSize: 12, lineHeight: 1.55 },
+  onlineBox: {
+    marginTop: 8,
+    background: colors.card,
+    border: `1px solid ${colors.line}`,
+    borderRadius: 14,
+    padding: '14px 18px',
+  },
+  onlineSummary: {
+    cursor: 'pointer',
+    fontSize: 16,
+    fontWeight: 700,
+    color: colors.text,
+  },
+  onlineConsent: {
+    color: colors.warn,
+    fontSize: 13,
+    lineHeight: 1.65,
+    margin: '14px 0',
+    borderLeft: `3px solid ${colors.warn}`,
+    paddingLeft: 12,
+  },
+  onlineField: {
+    display: 'block',
+    marginBottom: 12,
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 1.5,
+  },
+  onlineCheckRow: {
+    display: 'flex',
+    gap: 9,
+    alignItems: 'flex-start',
+    margin: '4px 0 14px',
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 1.5,
+  },
+  onlineResults: { listStyle: 'none', padding: 0, margin: '10px 0' },
+  onlineResult: {
+    borderTop: `1px solid ${colors.line}`,
+    padding: '10px 0',
+  },
+  onlineLink: {
+    color: colors.accent,
+    fontSize: 13,
+    wordBreak: 'break-all',
+  },
 };
 
 function messageOf(error) {
   if (!error) return 'Something went wrong.';
   return error.message || String(error);
+}
+
+const ONLINE_CONSENT_TEXT =
+  'This photo will be sent to Google for reverse image search. Only check a ' +
+  'photo of yourself, or of someone who is present and has agreed.';
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result || '');
+      const comma = value.indexOf(',');
+      resolve(comma >= 0 ? value.slice(comma + 1) : value);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Could not read the photo.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Optional online reverse-image check. Renders nothing unless the server says
+ * ONLINE_CHECK=true. The consent text appears before the photo picker, and the
+ * photo is read into memory only; the panel never writes it to storage.
+ */
+function OnlineCheckPanel() {
+  const [status, setStatus] = useState(null);
+  const [subjectLabel, setSubjectLabel] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    onlineStatus()
+      .then((body) => {
+        if (alive) setStatus(body || null);
+      })
+      .catch(() => {
+        // If the probe fails, hide the panel: optional means optional.
+        if (alive) setStatus(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!status || status.enabled !== true) return null;
+
+  const configured = status.configured === true;
+  const ready =
+    configured &&
+    consent &&
+    subjectLabel.trim().length > 0 &&
+    file !== null &&
+    !busy;
+  const results = result && Array.isArray(result.results) ? result.results : [];
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const photo = await fileToBase64(file);
+      const body = await onlineCheck(subjectLabel.trim(), true, photo);
+      setResult(body);
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details style={s.onlineBox}>
+      <summary style={s.onlineSummary}>
+        Online Check (optional, needs internet)
+      </summary>
+
+      <p style={s.onlineConsent}>{ONLINE_CONSENT_TEXT}</p>
+
+      {!configured ? (
+        <div style={s.status('error')} role="alert">
+          Online check is enabled, but the server has no GOOGLE_VISION_API_KEY.
+          Nothing will be sent.
+        </div>
+      ) : null}
+
+      <form onSubmit={submit}>
+        <label style={s.onlineCheckRow}>
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(event) => setConsent(event.target.checked)}
+          />
+          <span>I have consent to check this photo.</span>
+        </label>
+
+        <label style={s.onlineField}>
+          Whose photo is this? (name or nickname)
+          <input
+            type="text"
+            value={subjectLabel}
+            onChange={(event) => setSubjectLabel(event.target.value)}
+            maxLength={200}
+            style={{ ...s.input, marginTop: 6 }}
+            placeholder="e.g. Ananya Demo"
+          />
+        </label>
+
+        <label style={s.onlineField}>
+          Photo of one person
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => {
+              const chosen =
+                event.target.files && event.target.files[0]
+                  ? event.target.files[0]
+                  : null;
+              setFile(chosen);
+              setResult(null);
+              setError('');
+            }}
+            style={{ display: 'block', marginTop: 6 }}
+          />
+        </label>
+
+        <button
+          type="submit"
+          style={{ ...s.primary, ...(ready ? null : s.buttonDisabled) }}
+          disabled={!ready}
+        >
+          {busy ? 'Checking…' : 'Check this photo'}
+        </button>
+      </form>
+
+      {error ? (
+        <div style={s.status('error')} role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      {result ? (
+        <div style={{ marginTop: 14 }} aria-live="polite">
+          <p style={{ ...s.small, color: colors.text }}>
+            {results.length === 0
+              ? 'No matching pages were returned.'
+              : `This photo appears on ${results.length} page${
+                  results.length === 1 ? '' : 's'
+                }:`}
+          </p>
+
+          {results.length > 0 ? (
+            <ul style={s.onlineResults}>
+              {results.map((item) => (
+                <li key={item.url} style={s.onlineResult}>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    style={s.onlineLink}
+                  >
+                    {item.url}
+                  </a>
+                  <div style={s.small}>
+                    {item.domain} · {item.platform_guess}
+                    {' · '}
+                    {item.possible_account
+                      ? `possible account ${item.possible_account} (${item.possible_account_label})`
+                      : 'no clear account in the URL'}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <p style={s.small}>{result.disclaimer}</p>
+          <p style={s.small}>
+            Checked {new Date(result.checked_at).toLocaleString()}. These are
+            page URLs only; nothing was fetched or verified.
+          </p>
+        </div>
+      ) : null}
+    </details>
+  );
 }
 
 export default function Watch({ userId, goTo, setCases, refreshCases }) {
@@ -383,6 +619,8 @@ export default function Watch({ userId, goTo, setCases, refreshCases }) {
         <p style={s.small}>
           Nothing leaves this machine during the scan: no photos, no face print, no name.
         </p>
+
+        <OnlineCheckPanel />
       </div>
     </main>
   );

@@ -55,3 +55,13 @@ def _env_bool(name: str, default: bool) -> bool:
 
 # There is no real submission path anywhere in this prototype.
 DRY_RUN = _env_bool("DRY_RUN", True)
+
+# --- Optional online reverse-image check (OFF by default) --------------------
+# When false, /online/check returns 403 and the Watch panel stays hidden. The
+# status probe stays readable so the UI knows to hide it. This is the only
+# feature that can use the network, and it never scrapes: one official provider
+# behind a key. The offline demo ignores it entirely.
+ONLINE_CHECK = _env_bool("ONLINE_CHECK", False)
+
+# Hard cap per process, per rolling hour. There is no bulk or batch endpoint.
+ONLINE_RATE_LIMIT = 5

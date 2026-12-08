@@ -114,3 +114,22 @@ export function packetUrl(caseId) {
 export async function audit(caseId) {
   return request(`/audit/${caseId}`);
 }
+
+/**
+ * Optional online check. The panel is hidden unless /online/status says the
+ * server has ONLINE_CHECK=true; the client never decides that for itself.
+ */
+export async function onlineStatus() {
+  return request("/online/status");
+}
+
+export async function onlineCheck(subjectLabel, consent, photoBase64) {
+  return request("/online/check", {
+    method: "POST",
+    body: JSON.stringify({
+      subject_label: subjectLabel,
+      consent,
+      photo: photoBase64,
+    }),
+  });
+}

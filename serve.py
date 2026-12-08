@@ -181,6 +181,11 @@ def main() -> int:
     print("=" * 64)
     print("Parchahi")
     print(f"  DRY_RUN = {dry_run}  (nothing is ever filed for real)")
+    online_check = bool(getattr(config, "ONLINE_CHECK", False))
+    print(
+        f"  ONLINE_CHECK = {online_check}  "
+        "(optional reverse-image check; off means nothing is sent)"
+    )
     print(f"  http://{host}:{port}")
     print("=" * 64)
 
