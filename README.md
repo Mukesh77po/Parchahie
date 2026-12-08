@@ -256,9 +256,10 @@ narrow:
   `POST /online/check` returns `403`. The status probe is the one online route
   that stays readable while disabled, because the UI needs it to explain the
   state.
-- **Two input modes.** The panel defaults to **Image URL** and offers **Upload
-  photo** only when the active provider accepts image bytes. Upload is rejected
-  with `400 upload not supported by this provider` for URL-only providers.
+- **Two input modes when supported.** The panel always starts with **Image
+  URL**. **Upload photo** appears only when the active provider accepts image
+  bytes; URL-only providers show no upload option at all, and the server still
+  rejects `photo` with `400 upload not supported by this provider`.
 - **Consent first.** The panel shows, before either input: “This image will be
   sent to a third-party search API. Only check an image of yourself, or of
   someone who is present and has agreed.” The checkbox (“They agreed / this is
