@@ -5,41 +5,32 @@ const VISIBLE_STATES = new Set(["found", "confirmed", "dismissed"]);
 
 function ClusterBadge({ size }) {
   if (!size || size <= 1) return null;
-  return (
-    <span className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
-      {size} reposts, 1 case
-    </span>
-  );
+  return <span className="chip chip-ice">{size} reposts · 1 case</span>;
 }
 
 function StatePill({ state }) {
-  const styles = {
-    found: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-    confirmed: "border-teal-400/40 bg-teal-400/10 text-teal-200",
-    dismissed: "border-slate-600 bg-slate-800 text-slate-300",
+  const map = {
+    found: { label: "Found", className: "chip chip-amber" },
+    confirmed: { label: "Confirmed", className: "chip chip-teal" },
+    dismissed: { label: "Dismissed", className: "chip chip-line" },
   };
-  return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${styles[state] || styles.dismissed}`}
-    >
-      {state}
-    </span>
-  );
+  const entry = map[state] || map.dismissed;
+  return <span className={entry.className}>{entry.label}</span>;
 }
 
-function Answer({ label, value, onChange }) {
+function Answer({ label, hint, value, onChange }) {
   const base =
-    "rounded-lg border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-400/60";
-  const selectedYes =
-    "border-teal-400 bg-teal-400/15 text-teal-100";
-  const selectedNo =
-    "border-rose-400 bg-rose-400/15 text-rose-100";
-  const idle = "border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500";
+    "flex-1 rounded-lg border px-3 py-2 text-[13px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#cce5ff]";
+  const selectedYes = "border-[#15160f] bg-[#15160f] text-[#fbfaf5]";
+  const selectedNo = "border-[#d8a49d] bg-[#fbe4e0] text-[#8c2a24]";
+  const idle =
+    "border-[#ded9cc] bg-white text-[#5f6258] hover:border-[#b9b3a4] hover:text-[#15160f]";
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-      <p className="text-sm font-medium text-slate-200">{label}</p>
-      <div className="mt-2 flex gap-2" role="group" aria-label={label}>
+    <div className="rounded-xl border border-[#ece8dc] bg-[#faf8f1] p-3">
+      <p className="text-[13px] font-semibold text-[#2d2f27]">{label}</p>
+      {hint ? <p className="mt-0.5 text-[11px] text-[#8b8e83]">{hint}</p> : null}
+      <div className="mt-2.5 flex gap-2" role="group" aria-label={label}>
         <button
           type="button"
           aria-pressed={value === true}
@@ -90,14 +81,12 @@ function CaseCard({ row, goTo, refreshCases }) {
 
   return (
     <article
-      className={`overflow-hidden rounded-xl border bg-slate-900/60 ${
-        dismissed ? "border-slate-800 opacity-80" : "border-slate-700"
-      }`}
+      className={`panel overflow-hidden ${dismissed ? "opacity-80" : ""}`}
     >
-      <div className="grid gap-0 md:grid-cols-[minmax(0,15rem)_1fr]">
-        <div className="relative min-h-44 bg-slate-950">
+      <div className="grid gap-0 md:grid-cols-[255px_minmax(0,1fr)]">
+        <div className="relative min-h-[210px] border-b border-[#ece8dc] bg-[#f1efe8] md:border-b-0 md:border-r">
           {dismissed ? (
-            <div className="grid h-full place-items-center p-6 text-center text-sm text-slate-500">
+            <div className="grid h-full min-h-[210px] place-items-center p-6 text-center text-[12.5px] leading-relaxed text-[#8b8e83]">
               Dismissed. The image is hidden and no notice was sent.
             </div>
           ) : (
@@ -109,36 +98,39 @@ function CaseCard({ row, goTo, refreshCases }) {
                     ? "Server-blurred preview of the reported post"
                     : "Reported post, shown after confirmation"
                 }
-                className={`h-full max-h-72 w-full object-cover ${
-                  blurred ? "scale-105 blur-2xl" : ""
+                className={`h-full max-h-[320px] w-full object-cover ${
+                  blurred ? "blur-preview" : ""
                 }`}
               />
               {blurred ? (
-                <div className="absolute inset-x-0 bottom-0 bg-slate-950/80 px-3 py-2 text-center text-xs font-medium text-slate-300">
-                  Blurred by the server until you confirm
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-[#ece8dc] bg-[#fcfbf7]/95 px-3 py-2">
+                  <span className="mono text-[9px] uppercase tracking-[0.12em] text-[#7d8076]">
+                    Server-blurred
+                  </span>
+                  <span className="chip chip-line">until you confirm</span>
                 </div>
               ) : null}
             </>
           )}
         </div>
 
-        <div className="space-y-4 p-4">
+        <div className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-wider text-slate-500">
+              <p className="eyebrow">
                 Case {row.id} · {row.platform}
               </p>
               <a
                 href={row.post_url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-1 block truncate text-sm text-slate-300 underline decoration-slate-600 underline-offset-2 hover:text-teal-200"
+                className="mono mt-1.5 block truncate text-[10.5px] text-[#6c6f65] underline decoration-[#c3bdae] underline-offset-2 hover:text-[#15160f]"
                 title={row.post_url}
               >
                 {row.post_url}
               </a>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <ClusterBadge size={row.cluster_size} />
               <StatePill state={row.state} />
             </div>
@@ -146,47 +138,62 @@ function CaseCard({ row, goTo, refreshCases }) {
 
           {blurred ? (
             <form onSubmit={submit} className="space-y-3">
-              <p className="text-sm text-slate-400">
+              <p className="text-[12.5px] leading-[1.65] text-[#5f6258]">
                 Both answers are required. If either answer is “No”, the case is
                 dismissed and no notice is sent.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Answer label="This is me" value={isMe} onChange={setIsMe} />
+                <Answer
+                  label="This is me"
+                  hint="The face in the post is yours."
+                  value={isMe}
+                  onChange={setIsMe}
+                />
                 <Answer
                   label="Not consensual"
+                  hint="You did not agree to this post."
                   value={nonConsensual}
                   onChange={setNonConsensual}
                 />
               </div>
-              <button
-                type="submit"
-                disabled={!bothAnswered || busy}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
-                  bothYes
-                    ? "bg-teal-500 text-slate-950 hover:bg-teal-400"
-                    : "bg-rose-500 text-white hover:bg-rose-400"
-                }`}
-              >
-                {busy
-                  ? "Saving…"
-                  : bothYes
-                    ? "Confirm and continue"
-                    : "Submit and dismiss"}
-              </button>
-              {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={!bothAnswered || busy}
+                  className={`btn ${
+                    bothYes
+                      ? "btn-primary"
+                      : "border-[#e6c2bb] bg-[#fdf1ee] text-[#a1332b] hover:bg-[#fbe4e0]"
+                  }`}
+                >
+                  {busy
+                    ? "Saving…"
+                    : bothYes
+                      ? "Confirm and continue"
+                      : "Submit and dismiss"}
+                </button>
+                <span className="text-[11px] text-[#8b8e83]">
+                  1 confirmation covers every copy of this image.
+                </span>
+              </div>
+              {error ? (
+                <p className="text-[12.5px] text-[#a1332b]" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </form>
           ) : null}
 
           {confirmed ? (
-            <div className="space-y-3 rounded-lg border border-teal-400/30 bg-teal-400/10 p-3">
-              <p className="text-sm text-teal-100">
-                Confirmed. The original is now visible, and this case is ready for
-                enforcement.
+            <div className="rounded-xl border border-[#bcd9f4] bg-[#f4f9ff] p-4">
+              <p className="eyebrow text-[#516c82]">Confirmed</p>
+              <p className="mt-1.5 text-[13px] leading-[1.6] text-[#3f5260]">
+                The original is now visible, and this case is ready for enforcement.
               </p>
               <button
                 type="button"
                 onClick={() => goTo("enforce")}
-                className="rounded-lg bg-teal-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-300"
+                className="btn btn-primary mt-3"
               >
                 Continue to Enforce →
               </button>
@@ -194,7 +201,7 @@ function CaseCard({ row, goTo, refreshCases }) {
           ) : null}
 
           {dismissed ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-[12.5px] text-[#6c6f65]">
               No notice will be drafted from this case.
             </p>
           ) : null}
@@ -214,19 +221,23 @@ export default function Review({ userId, goTo, cases, refreshCases }) {
   ).length;
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold">Review</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Your confirmation is the decision. Detector scores are never shown.
+          <p className="eyebrow">03 · Review</p>
+          <h2 className="display mt-4 text-[46px] text-[#15160f] sm:text-[62px]">
+            You decide.
+          </h2>
+          <p className="mt-5 max-w-[620px] text-[18px] leading-[1.62] text-[#4d5148] sm:text-[20px]">
+            Matches stay blurred until you choose to look. Nothing is filed until you
+            confirm it is you and it is not consensual.
           </p>
         </div>
         {confirmedCount > 0 ? (
           <button
             type="button"
             onClick={() => goTo("enforce")}
-            className="rounded-lg border border-teal-400/50 bg-teal-400/10 px-4 py-2 text-sm font-semibold text-teal-100 hover:bg-teal-400/20"
+            className="btn btn-ghost"
           >
             Enforce {confirmedCount} confirmed case
             {confirmedCount === 1 ? "" : "s"} →
@@ -235,12 +246,12 @@ export default function Review({ userId, goTo, cases, refreshCases }) {
       </div>
 
       {!userId ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">
-          Enroll first, then scan the corpus.
+        <div className="panel mt-8 flex flex-wrap items-center gap-2 p-6 text-[13.5px] text-[#5f6258]">
+          <span>Enroll first, then scan the corpus.</span>
           <button
             type="button"
             onClick={() => goTo("enroll")}
-            className="ml-2 font-semibold text-teal-300 underline underline-offset-2"
+            className="link font-semibold text-[#15160f]"
           >
             Go to Enroll
           </button>
@@ -248,19 +259,29 @@ export default function Review({ userId, goTo, cases, refreshCases }) {
       ) : null}
 
       {userId && visible.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">
-          No cases to review yet.
+        <div className="panel mt-8 flex flex-wrap items-center gap-2 p-6 text-[13.5px] text-[#5f6258]">
+          <span>No cases to review yet.</span>
           <button
             type="button"
             onClick={() => goTo("watch")}
-            className="ml-2 font-semibold text-teal-300 underline underline-offset-2"
+            className="link font-semibold text-[#15160f]"
           >
             Scan in Watch
           </button>
         </div>
       ) : null}
 
-      <div className="space-y-4">
+      {visible.length > 0 ? (
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">Your review queue</p>
+          <p className="text-[11.5px] text-[#7d8076]">
+            {visible.length} case{visible.length === 1 ? "" : "s"} shown · detector
+            scores are hidden on purpose
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mt-4 space-y-4">
         {visible.map((row) => (
           <CaseCard
             key={row.id}
@@ -270,6 +291,16 @@ export default function Review({ userId, goTo, cases, refreshCases }) {
           />
         ))}
       </div>
+
+      {visible.length > 0 ? (
+        <div className="mt-6 rounded-xl border-l-2 border-[#8fb6d6] bg-[#f4f9ff] px-4 py-3.5">
+          <p className="eyebrow text-[#516c82]">Your confirmation is the decision</p>
+          <p className="mt-1.5 max-w-[720px] text-[12.5px] leading-[1.65] text-[#3f5260]">
+            A face match is one signal, not proof. Confirm only what you recognise as
+            you. Nothing is filed automatically, and a human reviews every draft.
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

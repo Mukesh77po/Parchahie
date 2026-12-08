@@ -41,11 +41,11 @@ function Countdown({ dueAt }) {
 
   if (!dueAt) {
     return (
-      <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
-        <p className="font-mono text-4xl font-bold tabular-nums text-slate-600">
+      <div className="panel-soft p-4 sm:p-5">
+        <p className="mono text-[38px] leading-none tracking-tight text-[#b3b5a8] sm:text-[46px]">
           --:--:--
         </p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-2 text-[11px] uppercase tracking-[0.12em] text-[#8b8e83]">
           The clock starts when the notice is drafted.
         </p>
       </div>
@@ -57,29 +57,29 @@ function Countdown({ dueAt }) {
 
   return (
     <div
-      className={`rounded-lg border p-4 ${
+      className={`rounded-xl border p-4 sm:p-5 ${
         breached
-          ? "border-rose-500/60 bg-rose-500/10"
-          : "border-teal-500/30 bg-slate-950"
+          ? "border-[#e6c2bb] bg-[#fdf1ee]"
+          : "border-[#ece8dc] bg-[#faf8f1]"
       }`}
     >
       <p
-        className={`font-mono text-4xl font-bold tabular-nums tracking-tight sm:text-6xl ${
-          breached ? "text-rose-400" : "text-teal-300"
+        className={`mono text-[40px] leading-none tracking-tight sm:text-[52px] ${
+          breached ? "text-[#a1332b]" : "text-[#15160f]"
         }`}
       >
         {formatClock(remainingMs)}
       </p>
       <p
-        className={`mt-1 text-xs font-semibold uppercase tracking-wider ${
-          breached ? "text-rose-300" : "text-slate-500"
+        className={`mt-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${
+          breached ? "text-[#a1332b]" : "text-[#7d8076]"
         }`}
       >
         {breached
           ? "Breach — the claimed removal deadline has passed"
           : "Remaining before the claimed removal deadline"}
       </p>
-      <p className="mt-1 text-[11px] text-slate-500">
+      <p className="mt-1 text-[11px] text-[#8b8e83]">
         Deadline: {new Date(dueAt).toLocaleString()}
       </p>
     </div>
@@ -87,33 +87,23 @@ function Countdown({ dueAt }) {
 }
 
 function StatePill({ state }) {
-  const styles = {
-    confirmed: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-    noticed: "border-teal-400/40 bg-teal-400/10 text-teal-200",
-    escalated: "border-rose-400/40 bg-rose-400/10 text-rose-200",
-    resolved: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200",
+  const map = {
+    confirmed: { label: "Confirmed", className: "chip chip-amber" },
+    noticed: { label: "Noticed", className: "chip chip-ice" },
+    escalated: { label: "Escalated", className: "chip chip-rose" },
+    resolved: { label: "Resolved", className: "chip chip-teal" },
   };
-  return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${styles[state] || ""}`}
-    >
-      {state}
-    </span>
-  );
+  const entry = map[state] || { label: state, className: "chip chip-line" };
+  return <span className={entry.className}>{entry.label}</span>;
 }
 
 function PacketButton({ row }) {
-  const enabled =
-    "rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-white";
-  const disabled =
-    "rounded-lg border border-slate-800 px-4 py-2 text-sm font-semibold text-slate-600";
-
   if (row.state === "escalated") {
     return (
       <a
         href={packetUrl(row.id)}
         download={`packet_${row.id}.pdf`}
-        className={enabled}
+        className="btn btn-primary"
       >
         Download packet
       </a>
@@ -124,7 +114,7 @@ function PacketButton({ row }) {
     <button
       type="button"
       disabled
-      className={disabled}
+      className="btn btn-ghost"
       title="Available only after a re-check shows the post is still live"
     >
       Download packet
@@ -211,17 +201,17 @@ function EnforceCard({ row, refreshCases }) {
   const noticed = row.state === "noticed";
 
   return (
-    <article className="space-y-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <article className="panel overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ece8dc] px-5 py-4 sm:px-6">
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wider text-slate-500">
+          <p className="eyebrow">
             Case {row.id} · {row.platform}
           </p>
           <a
             href={row.post_url}
             target="_blank"
             rel="noreferrer noopener"
-            className="mt-1 block truncate text-sm text-slate-300 underline decoration-slate-600 underline-offset-2 hover:text-teal-200"
+            className="mono mt-1.5 block truncate text-[10.5px] text-[#6c6f65] underline decoration-[#c3bdae] underline-offset-2 hover:text-[#15160f]"
             title={row.post_url}
           >
             {row.post_url}
@@ -230,109 +220,113 @@ function EnforceCard({ row, refreshCases }) {
         <StatePill state={row.state} />
       </div>
 
-      {row.state === "confirmed" ? (
-        <div className="space-y-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-4">
-          <p className="text-sm text-amber-100">
-            Confirmed, but the clock has not started. Drafting the notice creates
-            a PDF and starts the enforcement deadline. Nothing is filed.
-          </p>
-          <button
-            type="button"
-            onClick={startNotice}
-            disabled={busy}
-            className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {busy ? "Drafting…" : "Create notice & start clock"}
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-            <a
-              href={notice?.notice_pdf_url || `/notice_pdf/${row.id}`}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-sm font-semibold text-teal-200 underline underline-offset-2 hover:text-teal-100"
+      <div className="space-y-4 p-5 sm:p-6">
+        {row.state === "confirmed" ? (
+          <div className="rounded-xl border border-[#ead9a9] bg-[#fdf7e5] p-4">
+            <p className="eyebrow text-[#8a5a00]">Clock not started</p>
+            <p className="mt-1.5 max-w-[640px] text-[13px] leading-[1.65] text-[#6e4a00]">
+              Confirmed, but the clock has not started. Drafting the notice creates a
+              PDF and starts the enforcement deadline. Nothing is filed.
+            </p>
+            <button
+              type="button"
+              onClick={startNotice}
+              disabled={busy}
+              className="btn btn-primary mt-3"
             >
-              Open notice PDF ↗
-            </a>
-            <span className="text-xs text-slate-500">
-              Draft for a human to review and submit
-            </span>
+              {busy ? "Drafting…" : "Create notice & start clock"}
+            </button>
           </div>
-
-          {notice?.citations?.length ? (
-            <details className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-              <summary className="cursor-pointer text-sm font-medium text-slate-300">
-                Citations and their statuses
-              </summary>
-              <ul className="mt-2 space-y-1.5">
-                {notice.citations.map((citation) => (
-                  <li
-                    key={citation.text}
-                    className="text-xs leading-relaxed text-slate-400"
-                  >
-                    <span
-                      className={`mr-2 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        citation.status === "VERIFY"
-                          ? "bg-amber-400/15 text-amber-200"
-                          : "bg-slate-700 text-slate-200"
-                      }`}
-                    >
-                      {citation.status}
-                    </span>
-                    {citation.text}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </div>
-      )}
-
-      {resolved ? (
-        <div className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 p-4">
-          <p className="text-base font-semibold text-emerald-200">
-            Removed — the post is no longer live.
-          </p>
-          <p className="mt-1 text-sm text-emerald-100/80">
-            The re-check resolved this case. No packet is needed.
-          </p>
-        </div>
-      ) : (
-        <>
-          <Countdown dueAt={dueAt} />
-          {escalated ? (
-            <div className="rounded-lg border border-rose-400/40 bg-rose-400/10 p-3 text-sm text-rose-100">
-              The post is still live. The case is escalated for a human to act on.
+        ) : (
+          <div className="space-y-3">
+            <div className="panel-soft flex flex-wrap items-center gap-3 px-4 py-3">
+              <a
+                href={notice?.notice_pdf_url || `/notice_pdf/${row.id}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="link text-[13px] font-semibold"
+              >
+                Open notice PDF ↗
+              </a>
+              <span className="text-[11.5px] text-[#7d8076]">
+                Draft for a human to review and submit
+              </span>
             </div>
-          ) : null}
-        </>
-      )}
 
-      {flash ? <p className="text-sm text-slate-300">{flash}</p> : null}
-      {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+            {notice?.citations?.length ? (
+              <details className="panel-soft px-4 py-3">
+                <summary className="cursor-pointer text-[12.5px] font-medium text-[#3d4037]">
+                  Citations and their statuses
+                </summary>
+                <ul className="mt-2 space-y-1.5">
+                  {notice.citations.map((citation) => (
+                    <li
+                      key={citation.text}
+                      className="text-[11.5px] leading-relaxed text-[#5f6258]"
+                    >
+                      <span
+                        className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
+                          citation.status === "VERIFY"
+                            ? "bg-[#fbf0cf] text-[#6e4a00]"
+                            : "bg-[#efeee8] text-[#41443b]"
+                        }`}
+                      >
+                        {citation.status}
+                      </span>
+                      {citation.text}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        {noticed ? (
-          <button
-            type="button"
-            onClick={skipWait}
-            disabled={busy}
-            className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {busy ? "Re-checking…" : "Skip the 2-hour wait"}
-          </button>
+        {resolved ? (
+          <div className="rounded-xl border border-[#c5ded3] bg-[#f0f8f4] p-4">
+            <p className="serif text-[24px] leading-tight text-[#175c47]">
+              Removed — the post is no longer live.
+            </p>
+            <p className="mt-1 text-[12.5px] text-[#356b5a]">
+              The re-check resolved this case. No packet is needed.
+            </p>
+          </div>
+        ) : (
+          <>
+            <Countdown dueAt={dueAt} />
+            {escalated ? (
+              <div className="alert alert-error">
+                The post is still live. The case is escalated for a human to act on.
+              </div>
+            ) : null}
+          </>
+        )}
+
+        {flash ? <p className="text-[12.5px] text-[#3d4037]">{flash}</p> : null}
+        {error ? (
+          <p className="text-[12.5px] text-[#a1332b]" role="alert">
+            {error}
+          </p>
         ) : null}
 
-        <PacketButton row={row} />
+        <div className="flex flex-wrap items-center gap-3">
+          {noticed ? (
+            <button
+              type="button"
+              onClick={skipWait}
+              disabled={busy}
+              className="btn btn-primary"
+            >
+              {busy ? "Re-checking…" : "Skip the 2-hour wait"}
+            </button>
+          ) : null}
 
-        <a
-          href="tel:1930"
-          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-teal-400"
-        >
-          Call 1930
-        </a>
+          <PacketButton row={row} />
+
+          <a href="tel:1930" className="btn btn-ghost">
+            Call 1930
+          </a>
+        </div>
       </div>
     </article>
   );
@@ -345,22 +339,23 @@ export default function Enforce({ userId, goTo, cases, refreshCases }) {
   );
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="text-2xl font-semibold">Enforce</h2>
-        <p className="mt-1 text-sm text-slate-400">
-          Draft the notice, watch the claimed deadline, and re-check whether the
-          post is still live. A human submits every filing.
-        </p>
-      </div>
+    <section>
+      <p className="eyebrow">04 · Enforce</p>
+      <h2 className="display mt-4 text-[46px] text-[#15160f] sm:text-[62px]">
+        On the clock.
+      </h2>
+      <p className="mt-5 max-w-[640px] text-[18px] leading-[1.62] text-[#4d5148] sm:text-[20px]">
+        Draft the notice, watch the claimed deadline, and re-check whether the post is
+        still live. A human submits every filing.
+      </p>
 
       {!userId ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">
-          Enroll first, then confirm a case.
+        <div className="panel mt-8 flex flex-wrap items-center gap-2 p-6 text-[13.5px] text-[#5f6258]">
+          <span>Enroll first, then confirm a case.</span>
           <button
             type="button"
             onClick={() => goTo("enroll")}
-            className="ml-2 font-semibold text-teal-300 underline underline-offset-2"
+            className="link font-semibold text-[#15160f]"
           >
             Go to Enroll
           </button>
@@ -368,23 +363,41 @@ export default function Enforce({ userId, goTo, cases, refreshCases }) {
       ) : null}
 
       {userId && active.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">
-          No confirmed cases yet.
+        <div className="panel mt-8 flex flex-wrap items-center gap-2 p-6 text-[13.5px] text-[#5f6258]">
+          <span>No confirmed cases yet.</span>
           <button
             type="button"
             onClick={() => goTo("review")}
-            className="ml-2 font-semibold text-teal-300 underline underline-offset-2"
+            className="link font-semibold text-[#15160f]"
           >
             Go to Review
           </button>
         </div>
       ) : null}
 
-      <div className="space-y-4">
+      {active.length > 0 ? (
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">Active cases</p>
+          <p className="text-[11.5px] text-[#7d8076]">
+            {active.length} case{active.length === 1 ? "" : "s"} · nothing is filed
+            automatically
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mt-4 space-y-4">
         {active.map((row) => (
           <EnforceCard key={row.id} row={row} refreshCases={refreshCases} />
         ))}
       </div>
+
+      {active.length > 0 ? (
+        <p className="mt-6 text-[11.5px] leading-relaxed text-[#7d8076]">
+          The clock follows the claimed IT Rules 2026 deadline — 2 hours for intimate
+          content, 3 hours otherwise, marked VERIFY. This prototype is a
+          demonstration, not legal advice, and nothing is submitted for you.
+        </p>
+      ) : null}
     </section>
   );
 }
