@@ -30,6 +30,17 @@ def health() -> dict[str, bool]:
     return {"ok": True, "dry_run": bool(config.DRY_RUN)}
 
 
+@app.get("/v1/models")
+def models_probe() -> dict[str, object]:
+    """Answer local AI tools that probe for OpenAI-compatible servers.
+
+    Parchahi is not a model server. Some desktop tools ping ``/health`` and
+    then ``/v1/models`` on every localhost origin they find, which otherwise
+    fills the access log with 404s. An empty list is the honest reply.
+    """
+    return {"object": "list", "data": []}
+
+
 # The committed Vite build is served by the same process. The API routes above
 # win because they are registered first; everything else is static.
 app.mount(

@@ -12,6 +12,7 @@ handed to a model that talks to a network.
 from __future__ import annotations
 
 import threading
+import warnings
 from pathlib import Path
 from typing import Sequence
 
@@ -19,6 +20,15 @@ import cv2
 import numpy as np
 
 from . import config
+
+# scikit-image 0.26 deprecates `estimate`, which InsightFace still calls
+# internally. The call works unchanged, so keep the one-line FutureWarning out
+# of the demo startup and test output.
+warnings.filterwarnings(
+    "ignore",
+    message=r"`estimate` is deprecated.*",
+    category=FutureWarning,
+)
 
 _model_lock = threading.Lock()
 _face_app = None
