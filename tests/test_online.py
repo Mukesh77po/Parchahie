@@ -49,20 +49,29 @@ def enabled(monkeypatch):
 
 class FakeProvider:
     name = "fake_vision"
+    supports_upload = True
 
     def __init__(self, urls=None, error=None):
         self.urls = list(urls or [])
         self.error = error
         self.calls: list[bytes] = []
+        self.url_calls: list[str] = []
 
-    def search(self, image_bytes):
-        self.calls.append(image_bytes)
+    def _rows(self):
         if self.error is not None:
             raise self.error
         return [
             {"url": url, "domain": online_check.domain_of(url)}
             for url in self.urls
         ]
+
+    def search(self, image_bytes):
+        self.calls.append(image_bytes)
+        return self._rows()
+
+    def search_url(self, image_url):
+        self.url_calls.append(image_url)
+        return self._rows()
 
 
 @pytest.fixture
@@ -89,6 +98,16 @@ def check(client, **overrides):
         "subject_label": "Ananya Demo",
         "consent": True,
         "photo": photo_b64(),
+    }
+    body.update(overrides)
+    return client.post("/online/check", json=body)
+
+
+def check_url(client, image_url, **overrides):
+    body = {
+        "subject_label": "Ananya Demo",
+        "consent": True,
+        "image_url": image_url,
     }
     body.update(overrides)
     return client.post("/online/check", json=body)
@@ -132,17 +151,50 @@ def test_status_is_a_probe_even_when_disabled(client, monkeypatch):
 
 def test_status_reports_configuration(client, monkeypatch):
     monkeypatch.setattr(config, "ONLINE_CHECK", True)
+    monkeypatch.delenv("ONLINE_PROVIDER", raising=False)
 
     monkeypatch.delenv("GOOGLE_VISION_API_KEY", raising=False)
     assert client.get("/online/status").json() == {
         "enabled": True,
         "configured": False,
+        "provider": "google_vision",
+        "supports_upload": True,
     }
 
     monkeypatch.setenv("GOOGLE_VISION_API_KEY", "test-key-not-real")
     assert client.get("/online/status").json() == {
         "enabled": True,
         "configured": True,
+        "provider": "google_vision",
+        "supports_upload": True,
+    }
+
+
+def test_status_reports_url_only_providers(client, monkeypatch):
+    monkeypatch.setattr(config, "ONLINE_CHECK", True)
+    monkeypatch.delenv("GOOGLE_VISION_API_KEY", raising=False)
+
+    monkeypatch.setenv("ONLINE_PROVIDER", "serpapi_google_lens")
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    body = client.get("/online/status").json()
+    assert body == {
+        "enabled": True,
+        "configured": False,
+        "provider": "serpapi_google_lens",
+        "supports_upload": False,
+    }
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key-not-real")
+    assert client.get("/online/status").json()["configured"] is True
+
+    monkeypatch.setenv("ONLINE_PROVIDER", "openwebninja")
+    monkeypatch.setenv("OPENWEBNINJA_API_KEY", "test-key-not-real")
+    body = client.get("/online/status").json()
+    assert body == {
+        "enabled": True,
+        "configured": True,
+        "provider": "openwebninja",
+        "supports_upload": False,
     }
 
 
@@ -217,6 +269,85 @@ def test_results_parse_platform_and_account_from_url_only(client, enabled, provi
     # The photo reached the provider as bytes, held in memory only.
     assert len(provider.calls) == 1
     assert provider.calls[0].startswith(b"\x89PNG")
+
+
+def test_url_mode_uses_provider_without_fetching(client, enabled, provider):
+    url = "https://www.instagram.com/someone/"
+    response = check_url(client, url)
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    assert provider.url_calls == [url]
+    assert provider.calls == []
+    assert len(body["results"]) == 3
+    assert body["results"][0]["domain"] == "instagram.com"
+    assert body["results"][0]["platform_guess"] == "instagram.com"
+    assert body["results"][0]["possible_account"] == "someone"
+
+    rows = db.list_online_checks()
+    assert len(rows) == 1
+    assert rows[0]["provider"] == "fake_vision"
+    assert "url" not in table_columns("online_checks")
+
+
+@pytest.mark.parametrize(
+    "image_url",
+    [
+        "not a url",
+        "ftp://example.com/photo.jpg",
+        "file:///etc/passwd",
+        "http://localhost/photo.jpg",
+        "http://localhost:8000/photo.jpg",
+        "http://127.0.0.1/photo.jpg",
+        "http://0.0.0.0/photo.jpg",
+        "http://10.0.0.1/photo.jpg",
+        "http://172.16.0.1/photo.jpg",
+        "http://192.168.1.5/photo.jpg",
+        "http://169.254.1.1/photo.jpg",
+        "http://[::1]/photo.jpg",
+        "https://user:pass@example.com/photo.jpg",
+    ],
+)
+def test_url_mode_rejects_non_public_urls(client, enabled, provider, image_url):
+    response = check_url(client, image_url)
+    assert response.status_code == 400, response.text
+    assert provider.url_calls == []
+    assert provider.calls == []
+    assert db.list_online_checks() == []
+
+
+def test_url_mode_accepts_a_public_https_url(client, enabled, provider):
+    response = check_url(client, "https://cdn.example.com/photo.jpg")
+    assert response.status_code == 200, response.text
+    assert provider.url_calls == ["https://cdn.example.com/photo.jpg"]
+
+
+def test_both_or_neither_input_is_rejected(client, enabled, provider):
+    both = check(client, image_url="https://example.com/photo.jpg")
+    assert both.status_code == 400, both.text
+    assert "not both" in both.json()["detail"].lower()
+
+    neither = client.post(
+        "/online/check",
+        json={"subject_label": "Ananya Demo", "consent": True},
+    )
+    assert neither.status_code == 400, neither.text
+
+    assert provider.calls == []
+    assert provider.url_calls == []
+    assert db.list_online_checks() == []
+
+
+def test_upload_is_rejected_when_the_provider_is_url_only(client, monkeypatch):
+    monkeypatch.setattr(config, "ONLINE_CHECK", True)
+    monkeypatch.setenv("ONLINE_PROVIDER", "serpapi_google_lens")
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(face, "count_faces", lambda _data: 1)
+
+    response = check(client)
+    assert response.status_code == 400, response.text
+    assert "upload not supported by this provider" in response.json()["detail"].lower()
+    assert db.list_online_checks() == []
 
 
 def test_audit_row_has_no_urls_and_no_case_rows(client, enabled, provider):

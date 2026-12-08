@@ -116,20 +116,20 @@ export async function audit(caseId) {
 }
 
 /**
- * Optional online check. The panel is hidden unless /online/status says the
- * server has ONLINE_CHECK=true; the client never decides that for itself.
+ * Optional online check. The Watch button is always visible; the server's
+ * /online/status decides whether the panel is enabled and whether uploads are
+ * accepted by the active provider.
  */
 export async function onlineStatus() {
   return request("/online/status");
 }
 
-export async function onlineCheck(subjectLabel, consent, photoBase64) {
+export async function onlineCheck(subjectLabel, consent, { imageUrl, photoBase64 } = {}) {
+  const body = { subject_label: subjectLabel, consent };
+  if (imageUrl) body.image_url = imageUrl;
+  if (photoBase64) body.photo = photoBase64;
   return request("/online/check", {
     method: "POST",
-    body: JSON.stringify({
-      subject_label: subjectLabel,
-      consent,
-      photo: photoBase64,
-    }),
+    body: JSON.stringify(body),
   });
 }

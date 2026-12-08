@@ -24,8 +24,8 @@ The frontend has exactly four screens:
 
 A persistent `DRY RUN` badge appears on every screen, and the shell has one
 progress indicator: Enroll → Watch → Review → Enforce. There is no login, no
-settings, and no other navigation. An optional collapsed **Online Check**
-panel can appear at the bottom of Watch, but only when the server enables it;
+settings, and no other navigation. An **Online check** button near the seeded
+feed opens a modal panel; it is only functional when the server enables it, and
 it is not a fifth screen.
 
 ## Interface
@@ -212,7 +212,10 @@ Useful environment variables:
 | --- | --- | --- |
 | `DRY_RUN` | `true` | Demo endpoints and timewarp are refused when false |
 | `ONLINE_CHECK` | `false` | Optional online reverse-image panel; off means checks return 403 |
-| `GOOGLE_VISION_API_KEY` | unset | Provider key, only read when `ONLINE_CHECK=true` |
+| `ONLINE_PROVIDER` | `google_vision` | `google_vision` (bytes + URL), `serpapi_google_lens` or `openwebninja` (URL only) |
+| `GOOGLE_VISION_API_KEY` | unset | Key for Google Cloud Vision, only read when `ONLINE_CHECK=true` |
+| `SERPAPI_API_KEY` | unset | Key for SerpApi's Google Lens engine (URL-only provider) |
+| `OPENWEBNINJA_API_KEY` | unset | Key for OpenWeb Ninja Reverse Image Search (URL-only provider) |
 | `PARCHAHI_HOST` | `127.0.0.1` | Bind address |
 | `PARCHAHI_PORT` | `8000` | Port |
 | `PARCHAHI_DB_PATH` | `data/netra.db` | SQLite file |
@@ -242,50 +245,67 @@ repository root.
 
 ## Optional online check (off by default)
 
-The offline demo never uses the network. A separate, opt-in panel at the bottom
-of Watch can ask **one official reverse-image API** — Google Cloud Vision Web
-Detection — whether a photo appears elsewhere. It is deliberately narrow:
+The offline demo never uses the network. A separate, opt-in panel opened from
+the **Online check** button near the seeded-feed header can ask **one official
+reverse-image API** whether an image appears elsewhere. It is deliberately
+narrow:
 
-- **Off unless enabled.** `ONLINE_CHECK` defaults to `false`. While false,
-  `GET /online/status` reports `enabled: false`, the Watch panel is hidden, and
+- **Off unless enabled.** `ONLINE_CHECK` defaults to `false`. While false, the
+  button is still visible, but the panel opens in a disabled state (“Online
+  check is off. Set ONLINE_CHECK=1 and an API key to enable it.”) and
   `POST /online/check` returns `403`. The status probe is the one online route
-  that stays readable while disabled, because the UI needs it to hide the panel.
-  The rest of the app is unchanged.
-- **Consent first.** The panel shows, before a file can be chosen: “This photo
-  will be sent to Google for reverse image search. Only check a photo of
-  yourself, or of someone who is present and has agreed.” A checkbox and a
-  subject label (name or nickname) are both required; the server re-checks both.
-- **One person per check.** The photo is decoded in memory and the local face
-  model must find exactly one face. Zero or several faces return `400`.
-- **One official provider, no scraping.** `GOOGLE_VISION_API_KEY` is read from
-  the environment. A missing key returns a clear `503 not configured`. There is
-  no login, no headless browser, no page fetch, and no scraping fallback.
+  that stays readable while disabled, because the UI needs it to explain the
+  state.
+- **Two input modes.** The panel defaults to **Image URL** and offers **Upload
+  photo** only when the active provider accepts image bytes. Upload is rejected
+  with `400 upload not supported by this provider` for URL-only providers.
+- **Consent first.** The panel shows, before either input: “This image will be
+  sent to a third-party search API. Only check an image of yourself, or of
+  someone who is present and has agreed.” The checkbox (“They agreed / this is
+  me”) and a subject label (name or nickname) are both required; the server
+  re-checks both.
+- **One person per uploaded check.** An uploaded photo is decoded in memory and
+  the local face model must find exactly one face. Zero or several faces return
+  `400`. At most one of `image_url` and `photo` may be sent; both or neither is
+  `400`.
+- **Public URLs only.** `image_url` must be `http`/`https` and a public host.
+  Localhost, private and link-local IP literals, credentials in the URL, and
+  `file:` or other schemes are rejected. The server never fetches the URL: it
+  only passes the string to the provider, and results are never previewed.
+- **One official provider, no scraping.** Set `ONLINE_PROVIDER` to
+  `google_vision` (default), `serpapi_google_lens`, or `openwebninja`. Google
+  Vision takes bytes and public URLs; the other two are URL-only. Each provider
+  reads its own key (`GOOGLE_VISION_API_KEY`, `SERPAPI_API_KEY`,
+  `OPENWEBNINJA_API_KEY`). There is no login, no headless browser, no page
+  fetch, and no scraping fallback.
 - **URL-only interpretation.** For every page URL the API returns the domain, a
   `platform_guess` from the hostname, and a `possible_account` parsed from the
   path only when the pattern is clear. The account guess is always labelled
   `unverified, from URL only`. Result URLs are not fetched.
 - **Honest wording.** The response says a visually similar image *appears on* a
-  page. It never says who uploaded it, and an empty list never means the photo
+  page. It never says who uploaded it, and an empty list never means the image
   is not online.
 - **Bounded and audited.** At most 5 checks per process per rolling hour, with
   no batch endpoint. Each completed check writes one row to `online_checks`
   (`subject_label`, `consent_at`, `result_count`, `provider`) with no image,
   embedding, or URL. It never creates a case or an event.
-- **In memory only.** The photo and any face work stay in memory. Nothing is
-  written to disk, no embedding is stored, and no image or embedding is sent to
-  an LLM.
+- **In memory only.** An uploaded photo and any face work stay in memory.
+  Nothing is written to disk, no embedding is stored, and no image or embedding
+  is sent to an LLM.
 
 Enable it for a local session only:
 
 ```powershell
 $env:ONLINE_CHECK = "true"
-$env:GOOGLE_VISION_API_KEY = "<your-key>"
+$env:GOOGLE_VISION_API_KEY = "<your-key>"       # or the key for another provider
+# $env:ONLINE_PROVIDER = "serpapi_google_lens"  # optional, URL-only
 python serve.py
 ```
 
-`GET /online/status` returns `{"enabled": true, "configured": true}` once the key
-is present. Unset both variables to return to the fully offline demo. The tests
-mock the provider and never call Google.
+`GET /online/status` returns `enabled`, `configured`, `provider`, and
+`supports_upload` so the panel knows which tab to offer. Unset the variables to
+return to the fully offline demo. The tests mock the provider and never call a
+real API.
 
 ## Honest limits
 

@@ -2,13 +2,20 @@
 
 Contract:
 
-    GET  /online/status -> {"enabled": bool, "configured": bool}
-    POST /online/check  {"subject_label", "consent", "photo" (base64)}
+    GET  /online/status -> {"enabled": bool, "configured": bool,
+                            "provider": str, "supports_upload": bool}
+    POST /online/check  {"subject_label", "consent", "image_url"}
+         or             {"subject_label", "consent", "photo" (base64)}
          -> {"results": [...], "disclaimer": str, "checked_at": str}
+
+Exactly one of ``image_url`` and ``photo`` is required. Uploads are only
+accepted when the active provider takes image bytes; URL-only providers reject
+them with 400. ``image_url`` must be a public http(s) URL: the server never
+fetches it, it only passes the string to the provider.
 
 The status route stays reachable while the feature is off. It is a capability
 probe, not a check: the Watch panel needs it to decide whether to show
-anything. Every route that can touch a photo returns 403 while disabled.
+anything. Every route that can touch an image returns 403 while disabled.
 
 This router never writes a photo or an embedding to disk. The only audit row
 is ``online_checks(subject_label, consent_at, result_count, provider)``; it
@@ -35,6 +42,7 @@ class OnlineCheckRequest(BaseModel):
     subject_label: str = ""
     consent: bool = False
     photo: str = ""
+    image_url: str = ""
 
 
 def _now_iso() -> str:
@@ -128,21 +136,51 @@ def _require_one_face(photo: bytes) -> None:
 
 
 @router.get("/online/status")
-def online_status() -> dict[str, bool]:
+def online_status() -> dict[str, object]:
     """Capability probe for the Watch panel. Never calls the provider."""
+    provider = online_check.active_provider_name()
     return {
         "enabled": bool(config.ONLINE_CHECK),
         "configured": bool(online_check.is_configured()),
+        "provider": provider,
+        "supports_upload": bool(online_check.provider_supports_upload(provider)),
     }
 
 
 @router.post("/online/check")
 def online_check_route(payload: OnlineCheckRequest) -> dict:
-    """One photo, one official provider, one audit row. No scraping."""
+    """One image, one official provider, one audit row. No scraping."""
     _require_enabled()
     label = _validated_subject_label(payload.subject_label)
     _require_consent(payload.consent)
-    photo = _decode_photo(payload.photo)
+
+    photo_text = (payload.photo or "").strip()
+    url_text = (payload.image_url or "").strip()
+    if photo_text and url_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide either an image URL or a photo, not both.",
+        )
+    if not photo_text and not url_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide an image URL or a photo to check.",
+        )
+
+    if photo_text and not online_check.provider_supports_upload():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Upload not supported by this provider. Use the image URL tab "
+                "instead."
+            ),
+        )
+
+    if url_text:
+        try:
+            url_text = online_check.validate_image_url(url_text)
+        except online_check.InvalidImageURL as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # Fail with "not configured" before spending face-model time. Still no
     # network call: the constructor only reads the environment.
@@ -151,7 +189,10 @@ def online_check_route(payload: OnlineCheckRequest) -> dict:
     except online_check.NotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    _require_one_face(photo)
+    photo: bytes | None = None
+    if photo_text:
+        photo = _decode_photo(photo_text)
+        _require_one_face(photo)
 
     # Only a request that passed every validation consumes the hourly budget.
     try:
@@ -161,7 +202,10 @@ def online_check_route(payload: OnlineCheckRequest) -> dict:
 
     checked_at = _now_iso()
     try:
-        raw_results = provider.search(photo)
+        if photo is not None:
+            raw_results = provider.search(photo)
+        else:
+            raw_results = provider.search_url(url_text)
     except online_check.ProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
